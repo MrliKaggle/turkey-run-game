@@ -54,6 +54,9 @@ let paused = false;
 let shotMode = false;
 let accumulator = 0;
 let lastTime = performance.now();
+// When the end screen appeared: Space/click restarts are ignored for the
+// first 0.8 s, so a key still held from the run cannot instantly restart.
+let overAt = 0;
 
 if (shotName) {
   // Screenshot mode: stage the named scene and hold it still.
@@ -86,7 +89,10 @@ function handleAction(action) {
     return;
   }
   if (screen === SCREEN_OVER) {
-    if (action === 'restart' || action === 'jump' || action === 'start') startGame();
+    // R restarts at once; Space/Enter wait 0.8 s so a stray press from the
+    // run just lost cannot instantly throw the end screen away.
+    if (action === 'restart') startGame();
+    else if ((action === 'jump' || action === 'start') && performance.now() - overAt >= 800) startGame();
     return;
   }
   if (action === 'pause') {
@@ -111,6 +117,9 @@ input.onPoint = (x, y) => {
     }
   }
   if (screen === SCREEN_TITLE || screen === SCREEN_OVER) {
+    // A click on the end screen restarts too — but not in the first 0.8 s
+    // (the button above still works at once).
+    if (screen === SCREEN_OVER && performance.now() - overAt < 800) return;
     startGame();
     return;
   }
@@ -127,13 +136,14 @@ function handleEvents(events) {
   if (events & EVENT_PIE) sound.pickup();
   if (events & EVENT_HIT) {
     sound.thud();
-    if (world.farmer.gap < 130) sound.alarm();
+    if (world.farmer.distanceToTurkey < 200) sound.alarm();
   }
   if (events & EVENT_STAGE) sound.gobble();
   if (events & EVENT_CAUGHT) {
     sound.stopMusic();
     sound.sting();
     screen = SCREEN_OVER;
+    overAt = performance.now();
     if (world.score > world.best) {
       world.best = Math.floor(world.score);
       saveBest(world.best);
@@ -143,6 +153,7 @@ function handleEvents(events) {
     sound.stopMusic();
     sound.fanfare();
     screen = SCREEN_OVER;
+    overAt = performance.now();
     if (world.score > world.best) {
       world.best = Math.floor(world.score);
       saveBest(world.best);
@@ -186,7 +197,7 @@ function frame(now) {
   drawWorld(ctx, world, now / 1000);
   if (screen === SCREEN_PLAY) {
     drawHUD(ctx, world, sound.muted);
-    if (paused) drawPaused(ctx);
+    if (paused) drawPaused(ctx, sound.muted);
   } else if (screen === SCREEN_TITLE) {
     drawTitle(ctx, world, ui, now / 1000);
   } else if (screen === SCREEN_OVER) {

@@ -74,7 +74,13 @@ export class World {
   }
 
   spawnObstacle(x) {
-    const kind = pick(this.random, this.stage.obstacles);
+    let kind = pick(this.random, this.stage.obstacles);
+    // No gravy before 100 m: the first puddle waits until the player has
+    // found their feet.
+    if (this.distance < 100 && kind === 'puddle') {
+      const safe = this.stage.obstacles.filter((k) => k !== 'puddle');
+      kind = pick(this.random, safe);
+    }
     const def = OBSTACLES[kind];
     const obstacle = {
       kind,
@@ -220,10 +226,16 @@ export class World {
     if (this.shake > 0) this.shake -= dt * 3;
 
     // Spawn ahead of the screen (the woods, once free, throw nothing).
+    // The first 100 m use wider gaps while the player finds the rhythm.
     this.nextSpawnAt -= speed * dt;
     if (this.nextSpawnAt <= 0 && this.stage.obstacles.length > 0) {
       this.spawnObstacle(FIELD.width + 80);
-      this.nextSpawnAt = range(this.random, SPAWN.minGap, SPAWN.maxGap);
+      const early = this.distance < 100;
+      this.nextSpawnAt = range(
+        this.random,
+        early ? SPAWN.earlyMinGap : SPAWN.minGap,
+        early ? SPAWN.earlyMaxGap : SPAWN.maxGap,
+      );
     }
 
     // Move and cull obstacles; rolling ones close in a little faster.
@@ -289,8 +301,10 @@ export class World {
           box = { x: obstacle.x + 6, y: obstacle.y + 6, width: obstacle.width - 12, height: obstacle.height - 6 };
         }
         if (World.overlaps(turkeyBox, box)) {
-          // A dash carries the turkey straight through a gravy puddle.
-          if (obstacle.kind === 'puddle' && this.turkey.dashingNow) continue;
+          // Gravy only burns on ground contact: jumped clean over, or
+          // dashed through, it is safe; landing on it still costs a
+          // feather. (A dash already carried the turkey through.)
+          if (obstacle.kind === 'puddle' && (!this.turkey.onGround || this.turkey.dashingNow)) continue;
           obstacle.hit = true;
           this.feathers -= 1;
           this.cornStreak = 0;

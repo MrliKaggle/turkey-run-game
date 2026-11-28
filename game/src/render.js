@@ -4,7 +4,7 @@
 // Every decoration is a deterministic function of (scroll, time, index):
 // no Math.random anywhere, so the screenshot scenes are repeatable.
 
-import { ESCAPE_DISTANCE, FIELD, FONT, PALETTE, STAGES } from './config.js';
+import { ESCAPE_DISTANCE, FEATHERS, FIELD, FONT, PALETTE, STAGES } from './config.js';
 import { FARMER_STATE } from './farmer.js';
 
 export const SCREEN_TITLE = 'title';
@@ -356,24 +356,26 @@ function drawBackground(ctx, world, time) {
       const ly = ((i * 97 + time * 30 * (1 + (i % 2))) % 520) + 40;
       drawLeaf(ctx, lx, ly, time * 1.2 + i, 6 + (i % 3) * 2, LEAF_COLORS[i % LEAF_COLORS.length]);
     }
-    // Fence posts rattling past along the ground.
+    // Fence posts rattling past along the ground. The rails sit at ankle
+    // height, so they never cross the turkey's body: the bird reads as
+    // running in front of the fence, not half-hidden behind it.
     ctx.fillStyle = '#7a4a24';
     for (let x = -((scroll * 1) % 140); x < FIELD.width; x += 140) {
       ctx.beginPath();
-      ctx.moveTo(x, FIELD.groundY - 58);
-      ctx.lineTo(x + 4, FIELD.groundY - 66);
-      ctx.lineTo(x + 8, FIELD.groundY - 58);
+      ctx.moveTo(x, FIELD.groundY - 42);
+      ctx.lineTo(x + 4, FIELD.groundY - 50);
+      ctx.lineTo(x + 8, FIELD.groundY - 42);
       ctx.lineTo(x + 8, FIELD.groundY);
       ctx.lineTo(x, FIELD.groundY);
       ctx.closePath();
       ctx.fill();
-      ctx.fillRect(x + 26, FIELD.groundY - 48, 8, 48);
+      ctx.fillRect(x + 26, FIELD.groundY - 34, 8, 34);
     }
     ctx.fillStyle = '#8a5a30';
-    ctx.fillRect(0, FIELD.groundY - 52, FIELD.width, 7);
-    ctx.fillRect(0, FIELD.groundY - 30, FIELD.width, 7);
+    ctx.fillRect(0, FIELD.groundY - 22, FIELD.width, 7);
+    ctx.fillRect(0, FIELD.groundY - 10, FIELD.width, 7);
     ctx.fillStyle = 'rgba(255, 220, 170, 0.25)';
-    ctx.fillRect(0, FIELD.groundY - 52, FIELD.width, 2);
+    ctx.fillRect(0, FIELD.groundY - 22, FIELD.width, 2);
   }
 
   // Ground.
@@ -695,9 +697,9 @@ export function drawTurkey(ctx, turkey, time, alert = false) {
 
 /** The farmer, in hot pursuit with his pitchfork. */
 export function drawFarmer(ctx, farmer, world, time) {
-  // Keep the farmer on screen: he chases from behind, but the player still
-  // needs to see him (and his speech bubble) when the gap is at its widest.
-  const x = Math.max(24, farmer.x);
+  // Keep the farmer on screen once he has closed in; at the start he is
+  // off the left edge, so the player sees the gap open up as he chases.
+  const x = farmer.displayX;
   const y = FIELD.groundY;
   const legSwing = Math.sin(farmer.runCycle * 2.2) * 12;
   const searching = farmer.state === FARMER_STATE.SEARCH;
@@ -855,7 +857,9 @@ export function drawFarmer(ctx, farmer, world, time) {
   ctx.restore();
   ctx.restore();
 
-  if (searching) {
+  // The farmer's speech bubble — only while he is actually on screen, so
+  // it never floats alone when he has fallen too far behind to see.
+  if (searching && x > -40) {
     ctx.fillStyle = 'rgba(43, 24, 12, 0.85)';
     roundRect(ctx, Math.max(120, x - 30), y - 252, 300, 40, 12);
     ctx.fill();
@@ -917,22 +921,46 @@ export function drawObstacle(ctx, obstacle, world, time) {
       break;
     }
     case 'puddle': {
-      // Glossy gravy with ripple rings and a rising label.
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
-      ellipse(ctx, x + width / 2, FIELD.groundY + 2, width / 2, 8);
-      ctx.fillStyle = '#8a5424';
-      ellipse(ctx, x + width / 2, FIELD.groundY - 4, width / 2, 10);
-      ctx.fillStyle = '#a5713d';
-      ellipse(ctx, x + width / 2, FIELD.groundY - 6, width / 2 - 10, 7);
-      ctx.strokeStyle = 'rgba(255, 220, 150, 0.6)';
-      ctx.lineWidth = 2;
-      const ripple = (time * 0.8 + obstacle.phase) % 1;
+      // High-contrast gravy: dark rich base, bright gold surface and rim,
+      // two ripple rings and a big outlined label, so it reads from far
+      // away against the dirt. While it is still approaching, a red
+      // warning badge bobs above it.
+      const cx = x + width / 2;
+      const gy = FIELD.groundY;
+      const ahead = obstacle.x - world.turkey.x;
+      if (ahead > 0 && ahead < 700) {
+        const warnY = gy - 66 + Math.sin(time * 5 + obstacle.phase) * 3;
+        ctx.fillStyle = '#ff5a3c';
+        ellipse(ctx, cx, warnY, 14, 14);
+        ctx.strokeStyle = '#fff8ec';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, warnY, 14, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        text(ctx, '!', cx, warnY + 6, 18, '#fff8ec', 'center', '900');
+      }
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ellipse(ctx, cx, gy + 2, width / 2 + 4, 8);
+      ctx.fillStyle = PALETTE.gravyDeep;
+      ellipse(ctx, cx, gy - 4, width / 2, 11);
+      ctx.fillStyle = PALETTE.gravySurface;
+      ellipse(ctx, cx, gy - 5, width / 2 - 6, 8);
+      ctx.strokeStyle = PALETTE.gravyRim;
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(x + width / 2, FIELD.groundY - 4, (width / 2) * ripple, 10 * ripple, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, gy - 4, width / 2, 10, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255, 220, 150, 0.55)';
-      ellipse(ctx, x + width / 2 - 18, FIELD.groundY - 7, 22, 4);
-      text(ctx, 'GRAVY!', x + width / 2, FIELD.groundY - 18, 15, '#ffe9b8', 'center');
+      ctx.strokeStyle = 'rgba(255, 217, 74, 0.7)';
+      ctx.lineWidth = 2;
+      for (let r = 0; r < 2; r += 1) {
+        const ripple = ((time * 0.8 + obstacle.phase + r * 0.5) % 1);
+        ctx.beginPath();
+        ctx.ellipse(cx, gy - 4, (width / 2) * ripple, 10 * ripple, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(255, 220, 150, 0.6)';
+      ellipse(ctx, cx - 18, gy - 7, 22, 4);
+      outlineText(ctx, 'GRAVY!', cx, gy - 26, 18, PALETTE.gravyRim, 'center');
       break;
     }
     case 'pumpkin': {
@@ -1253,13 +1281,14 @@ export function drawHUD(ctx, world, muted) {
   text(ctx, `BEST ${Math.floor(world.best)}`, 556, 68, 16, PALETTE.muted, 'right');
 
   // Feathers (lives), with a shine.
-  for (let i = 0; i < 3; i += 1) {
-    const fx = 632 + i * 40;
+  const FEATHER_COLORS = ['#e8a33c', '#d2691e', '#a0522d', '#c97b1e'];
+  for (let i = 0; i < FEATHERS; i += 1) {
+    const fx = 628 + i * 38;
     const fy = 42;
     ctx.save();
     ctx.translate(fx, fy);
     if (i < world.feathers) {
-      ctx.fillStyle = i === 0 ? '#e8a33c' : i === 1 ? '#d2691e' : '#a0522d';
+      ctx.fillStyle = FEATHER_COLORS[i % FEATHER_COLORS.length];
       ctx.rotate(-0.5);
       ellipse(ctx, 0, 0, 9, 18);
       ctx.fillStyle = 'rgba(255, 220, 150, 0.8)';
@@ -1278,7 +1307,7 @@ export function drawHUD(ctx, world, muted) {
     }
     ctx.restore();
   }
-  text(ctx, 'FEATHERS', 676, 70, 12, PALETTE.muted, 'center');
+  text(ctx, 'FEATHERS', 685, 70, 12, PALETTE.muted, 'center');
 
   // Dash meter, glowing when ready.
   text(ctx, 'DASH  [SHIFT]', 792, 40, 15, PALETTE.muted);
@@ -1299,8 +1328,8 @@ export function drawHUD(ctx, world, muted) {
     ctx.fill();
   }
 
-  // Farmer proximity warning.
-  if (world.farmer.gap < 110 && !world.over) {
+  // Farmer proximity warning, by his real distance to the turkey.
+  if (world.farmer.distanceToTurkey < 200 && !world.over) {
     const flash = 0.6 + Math.sin(world.time * 8) * 0.4;
     ctx.fillStyle = `rgba(255, 60, 40, ${flash * 0.85})`;
     roundRect(ctx, 982, 14, 282, 64, 12);
@@ -1366,8 +1395,9 @@ export function drawHUD(ctx, world, muted) {
     text(ctx, world.stage.tip || 'Keep running!', 640, 228 + slide, 18, PALETTE.text, 'center');
   }
 
-  // On-screen buttons for mouse players.
-  text(ctx, 'JUMP: SPACE / CLICK  •  SLIDE: ↓  •  DASH: SHIFT', 640, 706, 15, 'rgba(255, 248, 236, 0.85)', 'center');
+  // On-screen buttons for mouse players. (No arrow glyphs here: the
+  // canvas font renders ↓ as a thin vertical line.)
+  text(ctx, 'JUMP: SPACE / CLICK  •  SLIDE: DOWN  •  DASH: SHIFT', 640, 706, 15, 'rgba(255, 248, 236, 0.85)', 'center');
 }
 
 /** The title screen, over a live farmyard scene. */
@@ -1413,15 +1443,15 @@ export function drawTitle(ctx, world, ui, time) {
   text(ctx, '“Not today, farmer.”', 640, 496, 20, '#ffe9b8', 'center');
 
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 330, 514, 620, 84, 14);
+  roundRect(ctx, 330, 506, 620, 94, 14);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
   ctx.lineWidth = 1.5;
-  roundRect(ctx, 330, 514, 620, 84, 14);
+  roundRect(ctx, 330, 506, 620, 94, 14);
   ctx.stroke();
-  text(ctx, 'SPACE / CLICK — jump (twice for a double jump)      ↓ — slide under beams and the knife', 640, 544, 18, PALETTE.text, 'center');
-  text(ctx, 'SHIFT — dash through gravy      Grab corn, wishbones and pie. Lose 3 feathers and you are dinner.', 640, 572, 18, PALETTE.text, 'center');
-  text(ctx, 'Farmyard → Barn → Kitchen → the Woods. 850 m to freedom.', 640, 592, 16, PALETTE.muted, 'center');
+  text(ctx, 'SPACE / CLICK — jump (twice for a double jump)      DOWN — slide under beams and the knife', 640, 534, 18, PALETTE.text, 'center');
+  text(ctx, 'SHIFT — dash through gravy      Grab corn, wishbones and pie. Lose 4 feathers and you are dinner.', 640, 562, 18, PALETTE.text, 'center');
+  text(ctx, 'Farmyard → Barn → Kitchen → the Woods. 850 m to freedom.', 640, 590, 16, PALETTE.muted, 'center');
 
   // Pulsing glow behind the start button.
   const pulse = 0.5 + 0.5 * Math.sin(time * 3);
@@ -1430,7 +1460,7 @@ export function drawTitle(ctx, world, ui, time) {
   glow.addColorStop(1, 'rgba(255, 179, 71, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(400, 560, 480, 152);
-  drawButton(ctx, ui, 'start', 490, 608, 300, 56, 'START THE ESCAPE', 'or press SPACE');
+  drawButton(ctx, ui, 'start', 490, 612, 300, 56, 'START THE ESCAPE', 'or press SPACE');
 }
 
 /** The end screen: caught by the farmer, or pardoned in the woods. */
@@ -1480,20 +1510,22 @@ export function drawEnd(ctx, world, ui, time = 0) {
   drawButton(ctx, ui, 'restart', 490, 500, 300, 64, 'RUN AGAIN', 'or press R');
 }
 
-/** The pause overlay. */
-export function drawPaused(ctx) {
+/** The pause overlay. `muted` is shown so M works — and visibly works —
+ * while paused. */
+export function drawPaused(ctx, muted = false) {
   ctx.fillStyle = 'rgba(20, 12, 6, 0.6)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 440, 250, 400, 180, 16);
+  roundRect(ctx, 440, 240, 400, 200, 16);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
   ctx.lineWidth = 1.5;
-  roundRect(ctx, 440, 250, 400, 180, 16);
+  roundRect(ctx, 440, 240, 400, 200, 16);
   ctx.stroke();
-  outlineText(ctx, 'PAUSED', 640, 330, 72, '#fff8ec', 'center');
-  text(ctx, 'Press P or click to keep running.', 640, 380, 22, PALETTE.muted, 'center');
-  text(ctx, 'SPACE jump  •  ↓ slide  •  SHIFT dash  •  M sound', 640, 410, 16, PALETTE.muted, 'center');
+  outlineText(ctx, 'PAUSED', 640, 320, 72, '#fff8ec', 'center');
+  text(ctx, 'Press P or click to keep running.', 640, 368, 22, PALETTE.muted, 'center');
+  text(ctx, 'SPACE jump  •  DOWN slide  •  SHIFT dash  •  M sound', 640, 398, 16, PALETTE.muted, 'center');
+  text(ctx, muted ? 'SOUND OFF  [M] — press M to turn sound on' : 'SOUND ON  [M] — press M to mute', 640, 426, 16, PALETTE.gold, 'center');
 }
 
 /** Draw one frame of the world: scenery, actors, HUD. */
@@ -1516,13 +1548,13 @@ export function drawWorld(ctx, world, time) {
   }
   // Ground shadows for the farmer and the turkey, shrinking as they rise.
   const farmerAir = 0;
-  groundShadow(ctx, Math.max(24, world.farmer.x) + 44, FIELD.groundY, 56, farmerAir);
+  groundShadow(ctx, world.farmer.displayX + 44, FIELD.groundY, 56, farmerAir);
   if (!world.turkey.dead) {
     const airH = FIELD.groundY - (world.turkey.y + world.turkey.displayHeight);
     groundShadow(ctx, world.turkey.x + 43, FIELD.groundY, 62, Math.max(0, airH));
   }
   drawFarmer(ctx, world.farmer, world, time);
-  if (!world.turkey.dead) drawTurkey(ctx, world.turkey, time, world.farmer.gap < 130);
+  if (!world.turkey.dead) drawTurkey(ctx, world.turkey, time, world.farmer.distanceToTurkey < 200);
   for (const particle of world.particles) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);

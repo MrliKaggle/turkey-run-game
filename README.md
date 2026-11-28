@@ -10,7 +10,7 @@ Thanksgiving dinner is at 6. You are the main course. Run.
 side-scrolling runner in which a turkey flees the farmyard, through the barn
 and into the kitchen, dodging hay bales, fences, gravy puddles, rolling
 pumpkins, oven vents and the swinging carving knife while the farmer chases
-from behind. Collect corn, golden wishbones and pumpkin pie, keep your three
+from behind. Collect corn, golden wishbones and pumpkin pie, keep your four
 feathers, and run 850 m to the woods to be pardoned.
 
 ## Run it
@@ -27,7 +27,7 @@ canvas) is its own file or code.
 ## Play
 
 - **SPACE / click** — jump (twice for a double jump)
-- **↓** — slide under beams and the carving knife
+- **DOWN** — slide under beams and the carving knife
 - **SHIFT** — dash through gravy
 - **P** — pause, **M** — sound, **R** — run again
 

@@ -155,8 +155,15 @@ export function stageShot(name, world) {
   if (name === 'kitchen') {
     // Play a real escape from the start until the kitchen, then a stretch
     // of it, so the score and the scene are what a real run looks like.
+    // Then step until the turkey is back on the ground: a frame caught
+    // mid-jump reads as if the bird were running on the counter top,
+    // while the farmer stands on the floor below.
     playUntil(world, (w) => w.distance >= 550, 200);
     playForward(world, 10);
+    for (let i = 0; i < 90 && !world.turkey.onGround; i += 1) {
+      const events = world.step(STEP, autopilotAction(world));
+      if (events & EVENT_CAUGHT || events & EVENT_ESCAPED) break;
+    }
     return { screen: SCREEN_PLAY };
   }
   if (name === 'escaped') {

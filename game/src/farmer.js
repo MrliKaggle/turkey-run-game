@@ -31,6 +31,19 @@ export class Farmer {
     return TURKEY.x - this.gap - 70;
   }
 
+  /** Where the farmer is drawn: he may start off the left edge (gap 320
+   * puts him out of sight), so the opening reads as a head start. */
+  get displayX() {
+    return Math.max(-100, this.x);
+  }
+
+  /** Real distance, in pixels, between the farmer and the turkey — the
+   * number the warning, the turkey's panic eye and the alarm all use, so
+   * what the player sees and what the game warns about agree. */
+  get distanceToTurkey() {
+    return TURKEY.x - this.x;
+  }
+
   /** The turkey stumbled: the farmer lunges closer. */
   stumble() {
     this.gap = Math.max(60, this.gap - FARMER.gapPerFeatherLost);

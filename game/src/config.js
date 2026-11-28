@@ -30,11 +30,13 @@ export const TURKEY = {
   invulnerableSeconds: 1.5,
 };
 
-export const FEATHERS = 3; // lives, shown as feathers in the HUD
+export const FEATHERS = 4; // lives, shown as feathers in the HUD
 
-/** The farmer's gap behind the turkey, in pixels, by feathers lost. */
+/** The farmer's gap behind the turkey, in pixels, by feathers lost. He
+ * starts well off the left edge (gap 320 puts him out of sight), so the
+ * opening reads as a head start, not a chase already lost. */
 export const FARMER = {
-  gapFull: 230,
+  gapFull: 320,
   gapPerFeatherLost: 75,
   lungeSeconds: 0.5,
 };
@@ -126,6 +128,10 @@ export const SPAWN = {
   firstGap: 500,
   minGap: 520,
   maxGap: 820,
+  // The first 100 m are gentler: wider gaps while the player finds the
+  // rhythm, before the normal spacing takes over.
+  earlyMinGap: 720,
+  earlyMaxGap: 1060,
   cornChance: 0.55,
   wishboneEvery: 7, // every 7th corn row is a golden wishbone instead
   pieChance: 0.12,
@@ -147,6 +153,11 @@ export const PALETTE = {
   knifeHandle: '#5b3a1e',
   corn: '#f2c94c',
   cornHusk: '#7a9e3f',
+  // Gravy: dark rich base against the dirt, bright gold surface and rim,
+  // so a puddle reads from far away instead of melting into the ground.
+  gravyDeep: '#3d1e05',
+  gravySurface: '#c97b1e',
+  gravyRim: '#ffd94a',
   panel: 'rgba(43, 24, 12, 0.93)',
   text: '#fff8ec',
   muted: '#d8c9a8',
