@@ -11,7 +11,9 @@ side-scrolling runner in which a turkey flees the farmyard, through the barn
 and into the kitchen, dodging hay bales, fences, gravy puddles, rolling
 pumpkins, oven vents and the swinging carving knife while the farmer chases
 from behind — ducking into haystacks to hide when he closes in, and tossing
-acorn decoys over its shoulder to send him sniffing the wrong way.
+acorn decoys over its shoulder to send him sniffing the wrong way. A rest
+stop with a pumpkin pie waits just before the kitchen door, and the last
+stretch home runs under a falling dusk.
 Collect corn, golden wishbones and pumpkin pie, keep your four
 feathers, and run 850 m to the woods to be pardoned.
 
@@ -35,6 +37,8 @@ canvas) is its own file or code.
 - **Acorns** — pick one up in the farmyard or the barn and it throws
   itself when the farmer closes in: he chases the acorn and searches
   for 2 s while you run on (one carried at a time, 5 s between throws)
+- **Rest stop** — a pallet with a pumpkin pie at 510 m, just before the
+  kitchen door: one feather back before the hardest stretch
 - **SHIFT** — dash through gravy
 - **P** — pause, **M** — sound, **R** — run again
 
@@ -47,7 +51,8 @@ end screens with restart.
 The four screenshots in `screenshots/` are real renders of the game's own
 code in a desktop browser. They are reproducible: serve the game and open
 `?shot=<name>&seed=1` for `title`, `farm`, `kitchen`, `escaped` (see
-`shots.json`).
+`shots.json`). The kitchen shot is staged at 780 m, in the dusk; `?shot=rest`
+frames the rest stop for a check.
 
 ## Layout
 
@@ -55,7 +60,7 @@ code in a desktop browser. They are reproducible: serve the game and open
   `screenshots/` to `/output` and writes `dossier.json`)
 - `game/` — the playable game as static files (`index.html`, `style.css`,
   `src/` one file per job: config, random, audio, input, turkey, farmer,
-  hiding, decoy, world, render, shots, main)
+  hiding, decoy, reststop, world, render, shots, main)
 - `screenshots/` — 4 real gameplay screenshots (the first is the cover)
 - `vendor/makefun-game.ts` — the kit's dossier library, unchanged
 - `serve.ts` — a tiny static server for local play

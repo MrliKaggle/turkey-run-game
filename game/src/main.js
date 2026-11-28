@@ -2,7 +2,7 @@
 // world, sound and rendering. `?shot=<name>&seed=<n>` stages a deterministic
 // screenshot scene instead of the title screen (see shots.js).
 
-import { BEST_KEY, FIELD, STEP } from './config.js';
+import { BEST_DISTANCE_KEY, BEST_KEY, FIELD, STEP } from './config.js';
 import { SoundBank } from './audio.js';
 import { Input } from './input.js';
 import { World, EVENT_CAUGHT, EVENT_CORN, EVENT_DECOY, EVENT_ESCAPED, EVENT_HIDE, EVENT_HIT, EVENT_PIE, EVENT_STAGE, EVENT_WISHBONE } from './world.js';
@@ -42,6 +42,22 @@ function saveBest(score) {
   }
 }
 
+function readBestDistance() {
+  try {
+    return Number(window.localStorage.getItem(BEST_DISTANCE_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBestDistance(distance) {
+  try {
+    window.localStorage.setItem(BEST_DISTANCE_KEY, String(Math.floor(distance)));
+  } catch {
+    /* best distance is a nicety, never a failure */
+  }
+}
+
 const params = new URLSearchParams(window.location.search);
 const shotName = params.get('shot');
 const seed = Number(params.get('seed')) || 1;
@@ -49,6 +65,7 @@ const seed = Number(params.get('seed')) || 1;
 const world = new World(seed);
 world.best = readBest();
 world.storedBest = world.best; // the stored best, untouched by staged shots
+world.bestDistance = readBestDistance();
 
 let screen = SCREEN_TITLE;
 let paused = false;
@@ -65,6 +82,7 @@ if (shotName) {
   const staged = stageShot(shotName, world);
   screen = staged.screen;
   world.best = Math.max(world.best, Math.floor(world.score));
+  world.bestDistance = Math.max(world.bestDistance, Math.floor(world.distance));
 }
 
 /** Start a fresh run. */
@@ -72,6 +90,7 @@ function startGame() {
   world.reset();
   world.best = readBest();
   world.storedBest = world.best;
+  world.bestDistance = readBestDistance();
   screen = SCREEN_PLAY;
   paused = false;
   sound.unlock();
@@ -151,6 +170,10 @@ function handleEvents(events) {
       world.best = Math.floor(world.score);
       saveBest(world.best);
     }
+    if (Math.floor(world.distance) > world.bestDistance) {
+      world.bestDistance = Math.floor(world.distance);
+      saveBestDistance(world.bestDistance);
+    }
   }
   if (events & EVENT_ESCAPED) {
     sound.stopMusic();
@@ -160,6 +183,10 @@ function handleEvents(events) {
     if (world.score > world.best) {
       world.best = Math.floor(world.score);
       saveBest(world.best);
+    }
+    if (Math.floor(world.distance) > world.bestDistance) {
+      world.bestDistance = Math.floor(world.distance);
+      saveBestDistance(world.bestDistance);
     }
   }
 }

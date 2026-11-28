@@ -11,6 +11,7 @@ import {
   KNIFE,
   OBSTACLES,
   PX_PER_METRE,
+  REST,
   SPAWN,
   STAGES,
   TURKEY,
@@ -20,6 +21,7 @@ import { Turkey } from './turkey.js';
 import { Farmer } from './farmer.js';
 import { endHideout, hideTurkeyInHaystack, tickHideout } from './hiding.js';
 import { throwAcornDecoy, tickDecoy } from './decoy.js';
+import { kitchenRestStop, restAndRecover } from './reststop.js';
 
 export const EVENT_NONE = 0;
 export const EVENT_HIT = 1;
@@ -52,6 +54,10 @@ export class World {
     // adding them never reshuffles the obstacle and corn layout the
     // earlier versions tuned.
     this.acornRandom = createRandom(this.seed * 31 + 7);
+    // The rest stop's pie sparkles on its own stream too, for the same
+    // reason: collecting the breather pie must not reshuffle later
+    // obstacles either.
+    this.restRandom = createRandom(this.seed * 101 + 13);
     this.turkey = new Turkey();
     this.farmer = new Farmer();
     this.distance = 0;
@@ -84,6 +90,13 @@ export class World {
     this.decoyActive = null;
     this.decoyCooldown = 0;
     this.firstHayAcornPlaced = false;
+    // The kitchen-door rest stop: the pallet on screen right now, whether
+    // it has been placed, whether the turkey has passed it, and the
+    // banner clock for when it does.
+    this.restStop = null;
+    this.restStopPlaced = false;
+    this.restStopPassed = false;
+    this.restFlash = 0;
   }
 
   get inKitchen() {
@@ -310,6 +323,11 @@ export class World {
     if (this.stageFlash > 0) this.stageFlash -= dt;
     if (this.shake > 0) this.shake -= dt * 3;
 
+    // The kitchen-door rest stop: placed once at a fixed distance, then
+    // it scrolls with the world and flashes its banner as it passes.
+    kitchenRestStop(this);
+    restAndRecover(this, dt);
+
     // Spawn ahead of the screen (the woods, once free, throw nothing).
     // The first 100 m use wider gaps while the player finds the rhythm;
     // the kitchen uses wider gaps too, so a mistimed move has room.
@@ -354,9 +372,10 @@ export class World {
       if (!pickup.taken && World.overlaps(turkeyBox, box)) {
         pickup.taken = true;
         this.cornStreak += 1;
-        // The sparkle burst rolls on the acorn stream for acorns, so
-        // picking one up never reshuffles the obstacle layout behind it.
-        this.spawnParticles(pickup.x, pickup.y, 6, '#ffd94a', pickup.kind === 'acorn' ? this.acornRandom : this.random);
+        // The sparkle burst rolls on the acorn stream for acorns and on
+        // the rest stream for the rest-stop pie, so picking one up never
+        // reshuffles the obstacle layout behind it.
+        this.spawnParticles(pickup.x, pickup.y, 6, '#ffd94a', pickup.kind === 'acorn' ? this.acornRandom : pickup.restStop ? this.restRandom : this.random);
         if (pickup.kind === 'corn') {
           this.score += CORN.points;
           this.addFloater(pickup.x, pickup.y - 20, `+${CORN.points}`, '#ffd94a');

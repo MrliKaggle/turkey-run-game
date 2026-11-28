@@ -58,6 +58,17 @@ export const DECOY = {
   fallBack: 120,
 };
 
+/** The kitchen-door rest stop: a safe pallet with a pumpkin pie at 510 m,
+ * just before the kitchen door (the kitchen starts at 550 m), so a run
+ * that has been losing feathers gets one back before the hardest stretch.
+ * Fixed distance, fixed offset — no random numbers, so placing it never
+ * reshuffles the obstacle layout behind it. */
+export const REST = {
+  at: 510,
+  offsetX: 240, // clear of an obstacle spawning in the same step
+  width: 170,
+};
+
 /** The farmer's gap behind the turkey, in pixels, by feathers lost. He
  * starts well off the left edge (gap 320 puts him out of sight), so the
  * opening reads as a head start, not a chase already lost. */
@@ -212,3 +223,6 @@ export const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 
 /** Where the best escape is kept between visits (this browser only). */
 export const BEST_KEY = 'gobble-and-go.best';
+
+/** Where the best distance is kept between visits (this browser only). */
+export const BEST_DISTANCE_KEY = 'gobble-and-go.best-distance';

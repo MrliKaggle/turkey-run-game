@@ -16,6 +16,19 @@ export const SCREEN_OVER = 'over';
 const LEAF_COLORS = ['#e86a1c', '#f2a541', '#c94f2e', '#d9a41e', '#b5773a'];
 const CONFETTI_COLORS = ['#ffd94a', '#8be28b', '#ff9d2e', '#ff5a3c', '#fff8ec'];
 
+/** How far dusk has fallen over the last stretch: 0 before 700 m, full
+ * at 800 m. Pure distance, so the late kitchen always looks the same. */
+export function duskFactor(distance) {
+  return Math.max(0, Math.min(1, (distance - 700) / 100));
+}
+
+function lerpColor(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * t));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -453,14 +466,16 @@ function drawKitchenWall(ctx, world, time) {
     ctx.lineTo(x, 470);
     ctx.stroke();
   }
-  // Window with the moon.
-  ctx.fillStyle = '#2b1e3f';
+  // Window with the moon — sinking into a warm dusk sun over the last
+  // stretch, as evening falls on the run home.
+  const dusk = duskFactor(world.distance);
+  ctx.fillStyle = lerpColor('#2b1e3f', '#8a4a22', dusk);
   roundRect(ctx, 120, 70, 220, 170, 10);
   ctx.fill();
-  ctx.fillStyle = '#f5e6c8';
-  ellipse(ctx, 280, 130, 34, 34);
-  ctx.fillStyle = 'rgba(245, 230, 200, 0.35)';
-  ellipse(ctx, 280, 130, 48, 48);
+  ctx.fillStyle = lerpColor('#f5e6c8', '#ffb347', dusk);
+  ellipse(ctx, 280, 130 + dusk * 55, 34, 34);
+  ctx.fillStyle = `rgba(255, ${Math.floor(230 - 51 * dusk)}, ${Math.floor(200 - 129 * dusk)}, ${0.35 + 0.35 * dusk})`;
+  ellipse(ctx, 280, 130 + dusk * 55, 48, 48);
   ctx.fillStyle = '#fff8ec';
   ellipse(ctx, 190, 200, 8, 8);
   ellipse(ctx, 250, 220, 5, 5);
@@ -556,6 +571,22 @@ function drawKitchenWall(ctx, world, time) {
     const my = 120 + ((i * 89 + time * 5) % 380);
     ctx.fillStyle = `rgba(255, 240, 200, ${0.12 + 0.1 * Math.sin(time + i)})`;
     ellipse(ctx, mx, my, 3, 3);
+  }
+  // Dusk over the last stretch: a warm wash across the wall and
+  // fireflies drifting in the evening air, so the run home reads as
+  // dusk falling, not just another dark room.
+  if (dusk > 0) {
+    ctx.fillStyle = `rgba(255, 140, 60, ${0.10 * dusk})`;
+    ctx.fillRect(0, 0, FIELD.width, 620);
+    for (let i = 0; i < 10; i += 1) {
+      const fx = 140 + ((i * 127 + time * 12 * (1 + (i % 3))) % 1000);
+      const fy = 110 + ((i * 61 + time * 9) % 350);
+      const blink = 0.3 + 0.6 * Math.max(0, Math.sin(time * 2 + i * 2.1));
+      ctx.fillStyle = `rgba(255, 244, 150, ${blink * 0.3 * dusk})`;
+      ellipse(ctx, fx, fy, 9, 9);
+      ctx.fillStyle = `rgba(255, 244, 150, ${blink * dusk})`;
+      ellipse(ctx, fx, fy, 3, 3);
+    }
   }
 }
 
@@ -1463,6 +1494,21 @@ export function drawHUD(ctx, world, muted) {
     text(ctx, world.stage.tip || 'Keep running!', 640, 228 + slide, 18, PALETTE.text, 'center');
   }
 
+  // Rest-stop banner, a smaller echo of the stage banner.
+  if (world.restFlash > 0 && !world.over) {
+    const alpha = Math.min(1, world.restFlash);
+    const slide = (1 - alpha) * -24;
+    ctx.fillStyle = `rgba(43, 24, 12, ${0.75 * alpha})`;
+    roundRect(ctx, 470, 268 + slide, 340, 60, 14);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255, 217, 74, ${0.6 * alpha})`;
+    ctx.lineWidth = 2;
+    roundRect(ctx, 470, 268 + slide, 340, 60, 14);
+    ctx.stroke();
+    outlineText(ctx, 'REST', 640, 300 + slide, 26, PALETTE.gold, 'center');
+    text(ctx, 'Catch your breath — the kitchen is next', 640, 322 + slide, 14, PALETTE.text, 'center');
+  }
+
   // On-screen buttons for mouse players. (No arrow glyphs here: the
   // canvas font renders ↓ as a thin vertical line.)
   text(ctx, 'JUMP: SPACE / CLICK  •  SLIDE: DOWN  •  DASH: SHIFT', 640, 706, 15, 'rgba(255, 248, 236, 0.85)', 'center');
@@ -1573,11 +1619,11 @@ export function drawEnd(ctx, world, ui, time = 0) {
   }
   const isBest = world.score > 0 && Math.floor(world.score) >= Math.floor(world.best);
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 440, 310, 400, 150, 16);
+  roundRect(ctx, 440, 306, 400, 162, 16);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
   ctx.lineWidth = 1.5;
-  roundRect(ctx, 440, 310, 400, 150, 16);
+  roundRect(ctx, 440, 306, 400, 162, 16);
   ctx.stroke();
   if (isBest) {
     ctx.fillStyle = PALETTE.gold;
@@ -1585,12 +1631,13 @@ export function drawEnd(ctx, world, ui, time = 0) {
     ctx.fill();
     text(ctx, '★ NEW BEST! ★', 640, 317, 20, '#3a2410', 'center', '900');
   }
-  text(ctx, `FINAL SCORE  ${Math.floor(world.score)}`, 640, 360, 30, PALETTE.gold, 'center', '900');
-  text(ctx, `Distance  ${Math.floor(world.distance)} m  •  Best  ${Math.floor(world.best)}`, 640, 398, 20, PALETTE.text, 'center');
+  text(ctx, `FINAL SCORE  ${Math.floor(world.score)}`, 640, 356, 30, PALETTE.gold, 'center', '900');
+  text(ctx, `Distance  ${Math.floor(world.distance)} m`, 640, 390, 20, PALETTE.text, 'center');
+  text(ctx, `BEST  ${Math.floor(world.bestDistance ?? world.distance)} m`, 640, 424, 26, PALETTE.gold, 'center', '900');
   text(ctx, escaped
     ? `Escape bonus +500  •  ${Math.floor(world.time)} s  •  ${world.hidesUsed} hideout${world.hidesUsed === 1 ? '' : 's'}  •  ${world.decoysUsed} decoy${world.decoysUsed === 1 ? '' : 's'}  •  ${world.feathers}/4 feathers`
-    : 'Tip: jump the puddles, slide the beams and the knife, dash the gravy — or hide in the hay.', 640, 432, 17, PALETTE.muted, 'center');
-  if (escaped) text(ctx, escapeRating(world), 640, 472, 18, PALETTE.gold, 'center');
+    : 'Tip: jump the puddles, slide the beams and the knife, dash the gravy — or hide in the hay.', 640, 450, 17, PALETTE.muted, 'center');
+  if (escaped) text(ctx, escapeRating(world), 640, 480, 18, PALETTE.gold, 'center');
   drawButton(ctx, ui, 'restart', 490, 500, 300, 64, 'RUN AGAIN', 'or press R');
 }
 
@@ -1612,6 +1659,48 @@ export function drawPaused(ctx, muted = false) {
   text(ctx, muted ? 'SOUND OFF  [M] — press M to turn sound on' : 'SOUND ON  [M] — press M to mute', 640, 426, 16, PALETTE.gold, 'center');
 }
 
+/** The kitchen-door rest stop: a low wooden pallet with a warm glow and
+ * a little REST sign, so the breather reads at a glance. Drawn before
+ * the pickups, so the pie sits on top of the pallet. */
+function drawRestStop(ctx, world, time) {
+  const stop = world.restStop;
+  if (!stop) return;
+  const x = stop.x;
+  const w = stop.width;
+  const top = FIELD.groundY - 14;
+  // Warm pool of light.
+  const glow = ctx.createRadialGradient(x + w / 2, top, 10, x + w / 2, top, 150);
+  glow.addColorStop(0, 'rgba(255, 190, 90, 0.30)');
+  glow.addColorStop(1, 'rgba(255, 190, 90, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - 80, top - 140, w + 160, 160);
+  // Wooden pallet.
+  ctx.fillStyle = '#8a5a30';
+  roundRect(ctx, x, top, w, 14, 4);
+  ctx.fill();
+  ctx.fillStyle = '#a5713d';
+  ctx.fillRect(x, top, w, 4);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.lineWidth = 2;
+  for (let px = x + 24; px < x + w; px += 34) {
+    ctx.beginPath();
+    ctx.moveTo(px, top + 2);
+    ctx.lineTo(px, top + 12);
+    ctx.stroke();
+  }
+  // Little REST sign on a post at the pallet's left end.
+  ctx.fillStyle = '#5d3a1e';
+  ctx.fillRect(x + 8, top - 52, 5, 52);
+  ctx.fillStyle = '#3a2410';
+  roundRect(ctx, x - 6, top - 88, 92, 38, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 217, 74, 0.7)';
+  ctx.lineWidth = 2;
+  roundRect(ctx, x - 6, top - 88, 92, 38, 8);
+  ctx.stroke();
+  text(ctx, 'REST', x + 40, top - 62, 20, PALETTE.gold, 'center', '900');
+}
+
 /** Draw one frame of the world: scenery, actors, HUD. */
 export function drawWorld(ctx, world, time) {
   ctx.save();
@@ -1621,6 +1710,7 @@ export function drawWorld(ctx, world, time) {
     ctx.translate(Math.sin(time * 97) * world.shake * 9, Math.cos(time * 89) * world.shake * 6);
   }
   drawBackground(ctx, world, time);
+  drawRestStop(ctx, world, time);
   for (const pickup of world.pickups) drawPickup(ctx, pickup, time);
   for (const obstacle of world.obstacles) {
     // Soft contact shadow for ground obstacles.

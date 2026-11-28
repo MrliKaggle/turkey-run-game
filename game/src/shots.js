@@ -167,13 +167,25 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY };
   }
   if (name === 'kitchen') {
-    // Play a real escape from the start until the kitchen, then a stretch
-    // of it, so the score and the scene are what a real run looks like.
-    // Then step until the turkey is back on the ground: a frame caught
-    // mid-jump reads as if the bird were running on the counter top,
-    // while the farmer stands on the floor below.
-    playUntil(world, (w) => w.distance >= 550, 200);
-    playForward(world, 10);
+    // Play a real escape from the start into the late kitchen, so the
+    // frame shows the kitchen at dusk — the window warmed to amber and
+    // fireflies in the evening air. Then step until the turkey is back
+    // on the ground: a frame caught mid-jump reads as if the bird were
+    // running on the counter top, while the farmer stands on the floor
+    // below.
+    playUntil(world, (w) => w.distance >= 780, 200);
+    for (let i = 0; i < 90 && !world.turkey.onGround; i += 1) {
+      const events = world.step(STEP, autopilotAction(world));
+      if (events & EVENT_CAUGHT || events & EVENT_ESCAPED) break;
+    }
+    return { screen: SCREEN_PLAY };
+  }
+  if (name === 'rest') {
+    // Frame the kitchen-door rest stop: play until the pallet is
+    // mid-screen, hold a beat, then step until the turkey is back on
+    // the ground. (A check-only scene, not one of the four screenshots.)
+    playUntil(world, (w) => w.restStop && w.restStop.x < 1000, 200);
+    playForward(world, 1.0);
     for (let i = 0; i < 90 && !world.turkey.onGround; i += 1) {
       const events = world.step(STEP, autopilotAction(world));
       if (events & EVENT_CAUGHT || events & EVENT_ESCAPED) break;
