@@ -1,0 +1,40 @@
+/* Gobble & Go! — page chrome around the canvas. The game itself is drawn
+   on the canvas; this file only centres it on an autumn background. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: #2b180c;
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}
+
+.stage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+canvas {
+  width: min(1280px, 96vw);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+  background: #ffd98a;
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0;
+  color: #d8c9a8;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}

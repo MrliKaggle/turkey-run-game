@@ -1,0 +1,349 @@
+// The world: the scrolling farmyard, barn and kitchen, the obstacles and corn
+// it throws at the turkey, and the collisions that cost feathers. Level
+// generation is seeded, so the same seed always builds the same escape.
+
+import {
+  CORN,
+  ESCAPE_DISTANCE,
+  FEATHERS,
+  FIELD,
+  OBSTACLES,
+  PX_PER_METRE,
+  SPAWN,
+  STAGES,
+  TURKEY,
+} from './config.js';
+import { createRandom, pick, range } from './random.js';
+import { Turkey } from './turkey.js';
+import { Farmer } from './farmer.js';
+
+export const EVENT_NONE = 0;
+export const EVENT_HIT = 1;
+export const EVENT_CORN = 2;
+export const EVENT_WISHBONE = 4;
+export const EVENT_PIE = 8;
+export const EVENT_STAGE = 16;
+export const EVENT_CAUGHT = 32;
+export const EVENT_ESCAPED = 64;
+
+export function stageFor(distance) {
+  let stage = STAGES[0];
+  for (const candidate of STAGES) {
+    if (distance >= candidate.from) stage = candidate;
+  }
+  return stage;
+}
+
+export class World {
+  constructor(seed = 1) {
+    this.seed = seed;
+    this.reset();
+  }
+
+  reset() {
+    this.random = createRandom(this.seed);
+    this.turkey = new Turkey();
+    this.farmer = new Farmer();
+    this.distance = 0;
+    this.score = 0;
+    this.feathers = FEATHERS;
+    this.cornStreak = 0;
+    this.cornRows = 0;
+    this.speed = TURKEY.runSpeed;
+    this.obstacles = [];
+    this.pickups = [];
+    this.particles = [];
+    this.floaters = [];
+    this.nextSpawnAt = SPAWN.firstGap;
+    this.stage = STAGES[0];
+    this.stageFlash = 0;
+    this.shake = 0;
+    this.over = false;
+    this.escaped = false;
+    this.time = 0;
+    this.best = 0;
+  }
+
+  get inKitchen() {
+    return this.stage.id === 'kitchen';
+  }
+
+  /** Pixels the world scrolls per second right now. */
+  get scrollSpeed() {
+    return this.turkey.dashingNow ? this.speed * TURKEY.dashMultiplier : this.speed;
+  }
+
+  spawnObstacle(x) {
+    const kind = pick(this.random, this.stage.obstacles);
+    const def = OBSTACLES[kind];
+    const obstacle = {
+      kind,
+      x,
+      y: FIELD.groundY - def.height,
+      width: def.width,
+      height: def.height,
+      phase: this.random() * Math.PI * 2,
+      passed: false,
+      hit: false,
+    };
+    if (kind === 'beam') obstacle.y = FIELD.groundY - def.height - def.top;
+    if (kind === 'knife') obstacle.y = 0;
+    this.obstacles.push(obstacle);
+    // Corn tempts the player over (or under) the danger.
+    if (this.random() < SPAWN.cornChance) this.spawnCornRow(obstacle);
+    return obstacle;
+  }
+
+  spawnCornRow(obstacle) {
+    this.cornRows += 1;
+    const wishbone = this.cornRows % SPAWN.wishboneEvery === 0;
+    const pie = !wishbone && this.random() < SPAWN.pieChance;
+    const kind = wishbone ? 'wishbone' : pie ? 'pie' : 'corn';
+    const count = kind === 'corn' ? 3 : 1;
+    // Corn tempts the player over (or under) the danger: low for the knife
+    // and the beam, high for everything jumped over.
+    const baseY = obstacle.kind === 'beam' || obstacle.kind === 'knife'
+      ? FIELD.groundY - 30
+      : FIELD.groundY - OBSTACLES[obstacle.kind].height - 90;
+    for (let i = 0; i < count; i += 1) {
+      this.pickups.push({
+        kind,
+        x: obstacle.x + obstacle.width / 2 - ((count - 1) * 44) / 2 + i * 44,
+        y: baseY + (kind === 'corn' ? Math.abs(i - 1) * -18 : 0),
+        size: CORN.size,
+        taken: false,
+        bob: this.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  spawnParticles(x, y, count, color) {
+    for (let i = 0; i < count; i += 1) {
+      this.particles.push({
+        x,
+        y,
+        vx: range(this.random, -160, 60),
+        vy: range(this.random, -260, -40),
+        life: range(this.random, 0.4, 0.9),
+        maxLife: 0.9,
+        size: range(this.random, 4, 10),
+        color,
+        spin: range(this.random, -6, 6),
+        angle: this.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  spawnDust(x, y) {
+    // Low, slow puffs for a landing or a running footfall.
+    for (let i = 0; i < 5; i += 1) {
+      this.particles.push({
+        x: x + range(this.random, -14, 14),
+        y: y + range(this.random, -4, 2),
+        vx: range(this.random, -70, 30),
+        vy: range(this.random, -50, -5),
+        life: range(this.random, 0.25, 0.55),
+        maxLife: 0.55,
+        size: range(this.random, 4, 9),
+        color: '#e8dcc8',
+        spin: range(this.random, -2, 2),
+        angle: this.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  addFloater(x, y, text, color) {
+    this.floaters.push({ x, y, text, color, life: 1 });
+  }
+
+  static overlaps(a, b) {
+    return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  }
+
+  /** The knife's blade right now: it swings from a rail above the turkey,
+   * so its danger moves. When it hangs straight down its tip sweeps the
+   * floor; swung to the side, the turkey slides safely underneath. */
+  knifeBox(obstacle, time) {
+    const swing = Math.sin(time * 2.2 + obstacle.phase) * 0.8;
+    const pivotX = obstacle.x + obstacle.width / 2;
+    const pivotY = 330;
+    const length = 260;
+    const tipX = pivotX + Math.sin(swing) * length;
+    const tipY = pivotY + Math.cos(swing) * length;
+    return {
+      x: Math.min(pivotX, tipX) - 12,
+      y: pivotY,
+      width: Math.abs(tipX - pivotX) + 24,
+      height: tipY - pivotY,
+      swing,
+      tipX,
+      tipY,
+      pivotX,
+      pivotY,
+    };
+  }
+
+  /** The oven vent's flame height right now: it breathes, low then high. */
+  flameHeight(obstacle, time) {
+    const cycle = (Math.sin(time * 1.6 + obstacle.phase) + 1) / 2;
+    return 20 + cycle * 50;
+  }
+
+  step(dt, action) {
+    if (this.over) return EVENT_NONE;
+    this.time += dt;
+    let events = EVENT_NONE;
+
+    // Player actions.
+    if (action === 'jump') this.turkey.jump();
+    if (action === 'slide') this.turkey.slide();
+    if (action === 'dash') this.turkey.dash();
+
+    const speed = this.scrollSpeed;
+    this.speed = Math.min(
+      TURKEY.maxSpeed,
+      TURKEY.runSpeed + this.distance * TURKEY.speedPerMetre,
+    );
+    this.distance += (speed * dt) / PX_PER_METRE;
+    this.score += speed * dt * 0.02;
+
+    // Stage changes.
+    const stage = stageFor(this.distance);
+    if (stage.id !== this.stage.id) {
+      this.stage = stage;
+      this.stageFlash = 2.2;
+      this.score += 100;
+      this.addFloater(this.turkey.x + 40, 300, `${stage.name}  +100`, '#ffd94a');
+      events |= EVENT_STAGE;
+    }
+    if (this.stageFlash > 0) this.stageFlash -= dt;
+    if (this.shake > 0) this.shake -= dt * 3;
+
+    // Spawn ahead of the screen (the woods, once free, throw nothing).
+    this.nextSpawnAt -= speed * dt;
+    if (this.nextSpawnAt <= 0 && this.stage.obstacles.length > 0) {
+      this.spawnObstacle(FIELD.width + 80);
+      this.nextSpawnAt = range(this.random, SPAWN.minGap, SPAWN.maxGap);
+    }
+
+    // Move and cull obstacles; rolling ones close in a little faster.
+    for (const obstacle of this.obstacles) {
+      obstacle.x -= speed * dt;
+      if (OBSTACLES[obstacle.kind].rolls) obstacle.x -= speed * dt * 0.15;
+      if (!obstacle.passed && obstacle.x + obstacle.width < this.turkey.x) {
+        obstacle.passed = true;
+        this.score += OBSTACLES[obstacle.kind].points;
+      }
+    }
+    this.obstacles = this.obstacles.filter((o) => o.x + o.width > -160);
+
+    // Pickups drift left and bob.
+    for (const pickup of this.pickups) {
+      pickup.x -= speed * dt;
+      pickup.bob += dt * 4;
+    }
+    this.pickups = this.pickups.filter((p) => !p.taken && p.x > -60);
+
+    // Collisions with pickups.
+    const turkeyBox = this.turkey.hitBox();
+    for (const pickup of this.pickups) {
+      const box = { x: pickup.x - 14, y: pickup.y - 14, width: 28, height: 28 };
+      if (!pickup.taken && World.overlaps(turkeyBox, box)) {
+        pickup.taken = true;
+        this.cornStreak += 1;
+        this.spawnParticles(pickup.x, pickup.y, 6, '#ffd94a'); // sparkle burst
+        if (pickup.kind === 'corn') {
+          this.score += CORN.points;
+          this.addFloater(pickup.x, pickup.y - 20, `+${CORN.points}`, '#ffd94a');
+          events |= EVENT_CORN;
+        } else if (pickup.kind === 'wishbone') {
+          this.score += CORN.wishbonePoints;
+          this.addFloater(pickup.x, pickup.y - 20, `WISHBONE +${CORN.wishbonePoints}`, '#ffd94a');
+          events |= EVENT_WISHBONE;
+        } else {
+          this.score += CORN.piePoints;
+          this.feathers = Math.min(FEATHERS, this.feathers + 1);
+          this.addFloater(pickup.x, pickup.y - 20, `PIE +${CORN.piePoints}  +1 FEATHER`, '#ff9d7a');
+          events |= EVENT_PIE;
+        }
+        if (this.cornStreak > 0 && this.cornStreak % 5 === 0) {
+          this.farmer.fallBack();
+          this.addFloater(this.turkey.x + 40, 260, 'GOBBLE STREAK! Farmer falls back!', '#8be28b');
+        }
+      }
+    }
+
+    // Collisions with obstacles.
+    if (this.turkey.invulnerable <= 0) {
+      for (const obstacle of this.obstacles) {
+        if (obstacle.hit) continue;
+        let box;
+        if (obstacle.kind === 'knife') {
+          box = this.knifeBox(obstacle, this.time);
+        } else if (obstacle.kind === 'ovenvent') {
+          const flame = this.flameHeight(obstacle, this.time);
+          box = { x: obstacle.x + 14, y: FIELD.groundY - flame, width: obstacle.width - 28, height: flame };
+        } else if (obstacle.kind === 'beam') {
+          box = { x: obstacle.x, y: obstacle.y, width: obstacle.width, height: obstacle.height };
+        } else {
+          box = { x: obstacle.x + 6, y: obstacle.y + 6, width: obstacle.width - 12, height: obstacle.height - 6 };
+        }
+        if (World.overlaps(turkeyBox, box)) {
+          // A dash carries the turkey straight through a gravy puddle.
+          if (obstacle.kind === 'puddle' && this.turkey.dashingNow) continue;
+          obstacle.hit = true;
+          this.feathers -= 1;
+          this.cornStreak = 0;
+          this.turkey.invulnerable = TURKEY.invulnerableSeconds;
+          this.farmer.stumble();
+          this.shake = 0.9;
+          this.spawnParticles(this.turkey.x + 40, this.turkey.y + 20, 14, '#e8dcc8');
+          this.spawnParticles(this.turkey.x + 40, this.turkey.y + 20, 8, '#a0522d');
+          events |= EVENT_HIT;
+          if (this.feathers <= 0) {
+            this.feathers = 0;
+            this.over = true;
+            this.escaped = false;
+            this.turkey.dead = true;
+            this.farmer.grab();
+            events |= EVENT_CAUGHT;
+          }
+          break;
+        }
+      }
+    }
+
+    // Escape!
+    if (!this.over && this.distance >= ESCAPE_DISTANCE) {
+      this.over = true;
+      this.escaped = true;
+      this.score += 500;
+      this.farmer.giveUp();
+      this.spawnParticles(this.turkey.x + 40, this.turkey.y, 24, '#ffd94a');
+      events |= EVENT_ESCAPED;
+    }
+
+    // Particles and floaters.
+    for (const particle of this.particles) {
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vy += 500 * dt;
+      particle.angle += particle.spin * dt;
+      particle.life -= dt;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+    for (const floater of this.floaters) {
+      floater.y -= 40 * dt;
+      floater.life -= dt * 0.7;
+    }
+    this.floaters = this.floaters.filter((f) => f.life > 0);
+
+    this.turkey.step(dt, speed);
+    if (this.turkey.landed) {
+      this.turkey.landed = false;
+      this.spawnDust(this.turkey.x + 40, FIELD.groundY - 2);
+    }
+    this.farmer.step(dt, speed, this.inKitchen, this.turkey.dead);
+    return events;
+  }
+}

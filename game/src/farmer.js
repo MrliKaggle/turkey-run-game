@@ -1,0 +1,79 @@
+// The farmer: he chases the turkey from behind, lunges when the turkey
+// stumbles, falls back when the turkey strings corn together, and in the
+// kitchen he stops to search — his one moment of doubt, and the player's
+// breathing room. He never catches the turkey on his own; feathers decide it.
+
+import { FARMER, TURKEY } from './config.js';
+
+export const FARMER_STATE = {
+  CHASE: 'chase',
+  LUNGE: 'lunge',
+  SEARCH: 'search',
+  GRAB: 'grab',
+  IDLE: 'idle',
+};
+
+export class Farmer {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.gap = FARMER.gapFull;
+    this.state = FARMER_STATE.CHASE;
+    this.stateTime = 0;
+    this.runCycle = 0;
+    this.searching = false;
+    this.lungeTimer = 0;
+  }
+
+  get x() {
+    return TURKEY.x - this.gap - 70;
+  }
+
+  /** The turkey stumbled: the farmer lunges closer. */
+  stumble() {
+    this.gap = Math.max(60, this.gap - FARMER.gapPerFeatherLost);
+    this.state = FARMER_STATE.LUNGE;
+    this.stateTime = 0;
+    this.lungeTimer = FARMER.lungeSeconds;
+  }
+
+  /** A corn streak: the farmer loses ground. */
+  fallBack(amount = 40) {
+    this.gap = Math.min(FARMER.gapFull + 30, this.gap + amount);
+  }
+
+  /** The turkey is caught: the farmer grabs him. */
+  grab() {
+    this.state = FARMER_STATE.GRAB;
+    this.stateTime = 0;
+  }
+
+  /** The turkey escaped: the farmer gives up and stops. */
+  giveUp() {
+    this.state = FARMER_STATE.IDLE;
+    this.stateTime = 0;
+  }
+
+  step(dt, speed, inKitchen, turkeyDead) {
+    this.runCycle += dt * (speed / 40);
+    if (this.stateTime !== undefined) this.stateTime += dt;
+    if (this.lungeTimer > 0) {
+      this.lungeTimer -= dt;
+      if (this.lungeTimer <= 0 && this.state === FARMER_STATE.LUNGE) {
+        this.state = FARMER_STATE.CHASE;
+      }
+    }
+    // In the kitchen the farmer sometimes stops to search the pantry shelves,
+    // peering around while the turkey slips past.
+    if (inKitchen && !turkeyDead && this.state === FARMER_STATE.CHASE) {
+      this.searching = (this.runCycle % 9) < 1.6;
+      this.state = this.searching ? FARMER_STATE.SEARCH : FARMER_STATE.CHASE;
+    } else if (!inKitchen) {
+      this.searching = false;
+      if (this.state === FARMER_STATE.SEARCH) this.state = FARMER_STATE.CHASE;
+    }
+    if (this.state === FARMER_STATE.SEARCH) this.stateTime += dt;
+  }
+}

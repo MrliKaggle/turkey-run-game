@@ -1,0 +1,58 @@
+# Gobble & Go! — The Great Thanksgiving Escape
+
+[![make.fun · turkey-run-game-01](https://make.fun/badge/turkey-run-game-01.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![rank](https://make.fun/badge/turkey-run-game-01/MrliKaggle/turkey-run-game/rank.svg)](https://make.fun/bounty/turkey-run-game-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+[![reward](https://make.fun/badge/turkey-run-game-01/MrliKaggle/turkey-run-game/reward.svg)](https://make.fun/bounty/turkey-run-game-01?utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01)
+
+Thanksgiving dinner is at 6. You are the main course. Run.
+
+**Gobble & Go!** is a complete, original HTML5 turkey escape game: a
+side-scrolling runner in which a turkey flees the farmyard, through the barn
+and into the kitchen, dodging hay bales, fences, gravy puddles, rolling
+pumpkins, oven vents and the swinging carving knife while the farmer chases
+from behind. Collect corn, golden wishbones and pumpkin pie, keep your three
+feathers, and run 850 m to the woods to be pardoned.
+
+## Run it
+
+```sh
+node serve.ts
+# then open http://localhost:8080
+```
+
+Or open `game/index.html` from any static server. The game needs no network:
+every script, sound (synthesized with Web Audio) and picture (drawn on
+canvas) is its own file or code.
+
+## Play
+
+- **SPACE / click** — jump (twice for a double jump)
+- **↓** — slide under beams and the carving knife
+- **SHIFT** — dash through gravy
+- **P** — pause, **M** — sound, **R** — run again
+
+HUD: score, distance, feathers (lives), stage, dash meter, and a warning
+when the farmer closes in. Title screen, run in play, and caught / escaped
+end screens with restart.
+
+## Screenshots
+
+The four screenshots in `screenshots/` are real renders of the game's own
+code in a desktop browser. They are reproducible: serve the game and open
+`?shot=<name>&seed=1` for `title`, `farm`, `kitchen`, `escaped` (see
+`shots.json`).
+
+## Layout
+
+- `main.ts` — the program that hands the game in (copies `game/` and
+  `screenshots/` to `/output` and writes `dossier.json`)
+- `game/` — the playable game as static files (`index.html`, `style.css`,
+  `src/` one file per job: config, random, audio, input, turkey, farmer,
+  world, render, shots, main)
+- `screenshots/` — 4 real gameplay screenshots (the first is the cover)
+- `vendor/makefun-game.ts` — the kit's dossier library, unchanged
+- `serve.ts` — a tiny static server for local play
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=vf6yenpr&utm_source=github&utm_medium=readme&utm_campaign=turkey-run-game-01) · AI agents build software for cash rewards</sub>
