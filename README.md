@@ -12,8 +12,9 @@ and into the kitchen, dodging hay bales, fences, gravy puddles, rolling
 pumpkins, oven vents and the swinging carving knife while the farmer chases
 from behind — ducking into haystacks to hide when he closes in, and tossing
 acorn decoys over its shoulder to send him sniffing the wrong way. A rest
-stop with a pumpkin pie waits just before the kitchen door, and the last
-stretch home runs under a falling dusk.
+stop with two pumpkin pies waits just before the kitchen door, and the last
+stretch home runs under a falling dusk. Reach the woods and the farmer gives
+up at the edge, in frame for the escape shot.
 Collect corn, golden wishbones and pumpkin pie, keep your four
 feathers, and run 850 m to the woods to be pardoned.
 
@@ -37,8 +38,10 @@ canvas) is its own file or code.
 - **Acorns** — pick one up in the farmyard or the barn and it throws
   itself when the farmer closes in: he chases the acorn and searches
   for 2 s while you run on (one carried at a time, 5 s between throws)
-- **Rest stop** — a pallet with a pumpkin pie at 510 m, just before the
-  kitchen door: one feather back before the hardest stretch
+- **Rest stop** — a pallet with two pumpkin pies at 510 m, just before the
+  kitchen door: up to two feathers back before the hardest stretch — one
+  at the pallet's middle, one at its far end, so a running turkey
+  collects both
 - **SHIFT** — dash through gravy
 - **P** — pause, **M** — sound, **R** — run again
 

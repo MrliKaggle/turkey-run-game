@@ -72,10 +72,15 @@ export class Farmer {
     this.stateTime = 0;
   }
 
-  /** The turkey escaped: the farmer gives up and stops. */
+  /** The turkey escaped: the farmer gives up and stops — and steps
+   * into frame at the edge of the woods, so the escape shot shows him
+   * beaten instead of an empty field. Gap 140 puts him at displayX 70
+   * (in frame, clear of the end-screen panel) while keeping the turkey
+   * calm: distanceToTurkey 210 stays past the 200 px panic line. */
   giveUp() {
     this.state = FARMER_STATE.IDLE;
     this.stateTime = 0;
+    this.gap = 140;
   }
 
   step(dt, speed, inKitchen, turkeyDead) {

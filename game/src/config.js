@@ -58,11 +58,13 @@ export const DECOY = {
   fallBack: 120,
 };
 
-/** The kitchen-door rest stop: a safe pallet with a pumpkin pie at 510 m,
- * just before the kitchen door (the kitchen starts at 550 m), so a run
- * that has been losing feathers gets one back before the hardest stretch.
- * Fixed distance, fixed offset — no random numbers, so placing it never
- * reshuffles the obstacle layout behind it. */
+/** The kitchen-door rest stop: a safe pallet with two pumpkin pies at
+ * 510 m, just before the kitchen door (the kitchen starts at 550 m), so
+ * a run that has been losing feathers gets some back before the hardest
+ * stretch. Both pies sit on the pallet, one at its middle and one at
+ * its far end, so a turkey running the pallet on the ground collects
+ * both. Fixed distance, fixed offset — no random numbers, so placing it
+ * never reshuffles the obstacle layout behind it. */
 export const REST = {
   at: 510,
   offsetX: 240, // clear of an obstacle spawning in the same step

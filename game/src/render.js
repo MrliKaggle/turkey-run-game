@@ -898,6 +898,13 @@ export function drawFarmer(ctx, farmer, world, time) {
     ctx.fill();
     text(ctx, 'Where did that bird go…?', Math.max(270, x + 120), y - 224, 20, '#fff8ec', 'center');
   }
+  // Beaten at the edge of the woods: the same bubble, admitting defeat.
+  if (idle && x > -40) {
+    ctx.fillStyle = 'rgba(43, 24, 12, 0.85)';
+    roundRect(ctx, Math.max(120, x - 30), y - 252, 300, 40, 12);
+    ctx.fill();
+    text(ctx, 'You win this time, bird…', Math.max(270, x + 120), y - 224, 20, '#fff8ec', 'center');
+  }
 }
 
 /** One obstacle, drawn for its kind. */
@@ -1611,7 +1618,7 @@ export function drawEnd(ctx, world, ui, time = 0) {
     ctx.globalAlpha = 1;
     outlineText(ctx, 'PARDONED!', 640, 190, 88, '#8be28b', 'center');
     text(ctx, 'You made it to the woods. Thanksgiving is saved — for you, anyway.', 640, 240, 24, PALETTE.text, 'center');
-    text(ctx, 'The farmer is still searching the pantry.', 640, 274, 20, PALETTE.muted, 'center');
+    text(ctx, 'The farmer gave up at the edge of the woods.', 640, 274, 20, PALETTE.muted, 'center');
   } else {
     outlineText(ctx, 'CAUGHT!', 640, 190, 88, '#ff5a3c', 'center');
     text(ctx, 'Dinner is served… and you are it.', 640, 240, 24, PALETTE.text, 'center');
