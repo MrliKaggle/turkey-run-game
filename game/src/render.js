@@ -4,7 +4,7 @@
 // Every decoration is a deterministic function of (scroll, time, index):
 // no Math.random anywhere, so the screenshot scenes are repeatable.
 
-import { ESCAPE_DISTANCE, FEATHERS, FIELD, FONT, PALETTE, STAGES } from './config.js';
+import { ESCAPE_DISTANCE, FEATHERS, FIELD, FONT, KNIFE, PALETTE, STAGES } from './config.js';
 import { FARMER_STATE } from './farmer.js';
 
 export const SCREEN_TITLE = 'title';
@@ -1009,7 +1009,12 @@ export function drawObstacle(ctx, obstacle, world, time) {
       break;
     }
     case 'ovenvent': {
-      const flame = world.flameHeight(obstacle, time);
+      // The flame the player sees is the flame that burns: both read the
+      // world's own clock, never the wall clock, so the picture and the
+      // hit box can never drift apart.
+      const flame = world.flameHeight(obstacle, world.time);
+      const danger = world.ventDangerHeight(obstacle, world.time);
+      const charging = world.ventCharging(obstacle, world.time);
       ctx.fillStyle = '#4a4a52';
       roundRect(ctx, x, FIELD.groundY - 22, width, 22, 6);
       ctx.fill();
@@ -1021,13 +1026,14 @@ export function drawObstacle(ctx, obstacle, world, time) {
         ctx.lineTo(x + (width / 5) * i, FIELD.groundY - 4);
         ctx.stroke();
       }
+      // Roaring flame: bright layered fire. Simmering flame: dim embers,
+      // so a safe vent reads as safe at a glance.
+      const palette = danger > 0
+        ? [[1, '#d94f30', '#ff7a2e'], [0.7, '#ff7a2e', '#ffe066'], [0.42, '#ffe066', '#fff8c8']]
+        : [[1, '#7a3b1e', '#c96a2e'], [0.7, '#8a4a22', '#d98a3e'], [0.42, '#c96a2e', '#e8a33c']];
       // Layered flames: red edge, orange body, yellow heart, breathing.
       const flicker = 0.85 + Math.sin(time * 11 + obstacle.phase) * 0.15;
-      for (const [scale, c0, c1] of [
-        [1, '#d94f30', '#ff7a2e'],
-        [0.7, '#ff7a2e', '#ffe066'],
-        [0.42, '#ffe066', '#fff8c8'],
-      ]) {
+      for (const [scale, c0, c1] of palette) {
         const fg = ctx.createLinearGradient(0, FIELD.groundY - flame * scale, 0, FIELD.groundY);
         fg.addColorStop(0, c1);
         fg.addColorStop(1, c0);
@@ -1042,6 +1048,14 @@ export function drawObstacle(ctx, obstacle, world, time) {
         ctx.closePath();
         ctx.fill();
       }
+      // Charging telegraph: the flame is about to roar — a pulsing glow
+      // on the floor and a warning badge above the vent.
+      if (charging) {
+        const pulse = 0.5 + Math.sin(time * 10) * 0.3;
+        ctx.fillStyle = `rgba(255, 90, 60, ${pulse * 0.3})`;
+        ellipse(ctx, x + width / 2, FIELD.groundY - 4, width, 12);
+        outlineText(ctx, '!', x + width / 2, FIELD.groundY - flame - 66, 26, '#ff5a3c', 'center');
+      }
       // A wisp of smoke.
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
       ctx.lineWidth = 3;
@@ -1052,7 +1066,30 @@ export function drawObstacle(ctx, obstacle, world, time) {
       break;
     }
     case 'knife': {
-      const box = world.knifeBox(obstacle, time);
+      // The blade the player sees is the blade that cuts: same clock as
+      // the hit box, so the swing never lies about where it is.
+      const box = world.knifeBox(obstacle, world.time);
+      // Floor warning: while the blade hangs near straight down, the
+      // floor it sweeps glows red; a flash at the tip marks the blade
+      // falling toward the floor.
+      const reach = Math.sin(KNIFE.swing) * KNIFE.length;
+      const closeness = 1 - Math.min(1, Math.abs(box.swing) / 0.6);
+      const falling = box.swing * box.swingVel < 0;
+      if (Math.abs(box.swing) < 0.6) {
+        ctx.fillStyle = `rgba(255, 60, 40, ${0.05 + closeness * 0.15})`;
+        ctx.fillRect(box.pivotX - reach, FIELD.groundY - 6, reach * 2, 6);
+      }
+      if (falling && Math.abs(box.swing) < 0.35) {
+        const flash = 0.6 + Math.sin(time * 14) * 0.4;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${flash})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(box.tipX - 12, box.tipY);
+        ctx.lineTo(box.tipX + 12, box.tipY);
+        ctx.moveTo(box.tipX, box.tipY - 12);
+        ctx.lineTo(box.tipX, box.tipY + 12);
+        ctx.stroke();
+      }
       // The rail the knife hangs from.
       ctx.strokeStyle = '#2b2b31';
       ctx.lineWidth = 6;

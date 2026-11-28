@@ -187,6 +187,21 @@ function frame(now) {
       handleEvents(events);
       if (screen !== SCREEN_PLAY) break;
     }
+    // Oven-vent warning: a vent whose flame is about to roar hisses once,
+    // so the player hears the flare-up coming before it can burn.
+    if (screen === SCREEN_PLAY) {
+      for (const obstacle of world.obstacles) {
+        if (obstacle.kind !== 'ovenvent') continue;
+        if (world.ventCharging(obstacle, world.time)) {
+          if (!obstacle.warned) {
+            obstacle.warned = true;
+            sound.hiss();
+          }
+        } else {
+          obstacle.warned = false;
+        }
+      }
+    }
     if (screen === SCREEN_PLAY) input.drain();
   } else {
     input.drain();

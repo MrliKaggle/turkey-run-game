@@ -114,6 +114,12 @@ export class SoundBank {
     this.blip({ from: 700, to: 700, seconds: 0.12, type: 'triangle', gain: 0.05, delay: 0.18 });
   }
 
+  /** The oven vent about to roar: a rising steam hiss, once per flare-up. */
+  hiss() {
+    this.noise({ seconds: 0.35, gain: 0.05, low: 2600 });
+    this.blip({ from: 900, to: 1800, seconds: 0.25, type: 'sine', gain: 0.03 });
+  }
+
   fanfare() {
     [523, 659, 784, 1047].forEach((f, i) =>
       this.blip({ from: f, seconds: 0.22, type: 'triangle', gain: 0.09, delay: i * 0.13 }),

@@ -7,6 +7,7 @@ import {
   ESCAPE_DISTANCE,
   FEATHERS,
   FIELD,
+  KNIFE,
   OBSTACLES,
   PX_PER_METRE,
   SPAWN,
@@ -170,10 +171,11 @@ export class World {
    * so its danger moves. When it hangs straight down its tip sweeps the
    * floor; swung to the side, the turkey slides safely underneath. */
   knifeBox(obstacle, time) {
-    const swing = Math.sin(time * 2.2 + obstacle.phase) * 0.8;
+    const swing = Math.sin(time * KNIFE.rate + obstacle.phase) * KNIFE.swing;
+    const swingVel = Math.cos(time * KNIFE.rate + obstacle.phase) * KNIFE.swing * KNIFE.rate;
     const pivotX = obstacle.x + obstacle.width / 2;
-    const pivotY = 330;
-    const length = 260;
+    const pivotY = KNIFE.pivotY;
+    const length = KNIFE.length;
     const tipX = pivotX + Math.sin(swing) * length;
     const tipY = pivotY + Math.cos(swing) * length;
     return {
@@ -182,6 +184,7 @@ export class World {
       width: Math.abs(tipX - pivotX) + 24,
       height: tipY - pivotY,
       swing,
+      swingVel,
       tipX,
       tipY,
       pivotX,
@@ -189,10 +192,28 @@ export class World {
     };
   }
 
-  /** The oven vent's flame height right now: it breathes, low then high. */
+  /** The oven vent's flame height right now: it breathes, low then high.
+   * The rise is slow at the bottom and steep at the top, so the vent
+   * lingers low (readable) before it roars. */
   flameHeight(obstacle, time) {
     const cycle = (Math.sin(time * 1.6 + obstacle.phase) + 1) / 2;
-    return 20 + cycle * 50;
+    return 20 + Math.pow(cycle, 1.5) * 50;
+  }
+
+  /** The flame height that burns: below the vent's danger line the flame
+   * is simmering embers and cannot cost a feather. */
+  ventDangerHeight(obstacle, time) {
+    const flame = this.flameHeight(obstacle, time);
+    return flame >= OBSTACLES.ovenvent.dangerMin ? flame : 0;
+  }
+
+  /** True while the vent is simmering but its flame will cross the danger
+   * line within half a second: the moment to warn the player. */
+  ventCharging(obstacle, time) {
+    return (
+      this.flameHeight(obstacle, time) < OBSTACLES.ovenvent.dangerMin &&
+      this.flameHeight(obstacle, time + 0.5) >= OBSTACLES.ovenvent.dangerMin
+    );
   }
 
   step(dt, action) {
@@ -226,16 +247,19 @@ export class World {
     if (this.shake > 0) this.shake -= dt * 3;
 
     // Spawn ahead of the screen (the woods, once free, throw nothing).
-    // The first 100 m use wider gaps while the player finds the rhythm.
+    // The first 100 m use wider gaps while the player finds the rhythm;
+    // the kitchen uses wider gaps too, so a mistimed move has room.
     this.nextSpawnAt -= speed * dt;
     if (this.nextSpawnAt <= 0 && this.stage.obstacles.length > 0) {
       this.spawnObstacle(FIELD.width + 80);
       const early = this.distance < 100;
-      this.nextSpawnAt = range(
-        this.random,
-        early ? SPAWN.earlyMinGap : SPAWN.minGap,
-        early ? SPAWN.earlyMaxGap : SPAWN.maxGap,
-      );
+      const kitchen = this.stage.id === 'kitchen';
+      const [lo, hi] = kitchen
+        ? [SPAWN.kitchenMinGap, SPAWN.kitchenMaxGap]
+        : early
+          ? [SPAWN.earlyMinGap, SPAWN.earlyMaxGap]
+          : [SPAWN.minGap, SPAWN.maxGap];
+      this.nextSpawnAt = range(this.random, lo, hi);
     }
 
     // Move and cull obstacles; rolling ones close in a little faster.
@@ -293,8 +317,12 @@ export class World {
         if (obstacle.kind === 'knife') {
           box = this.knifeBox(obstacle, this.time);
         } else if (obstacle.kind === 'ovenvent') {
-          const flame = this.flameHeight(obstacle, this.time);
-          box = { x: obstacle.x + 14, y: FIELD.groundY - flame, width: obstacle.width - 28, height: flame };
+          // A simmering vent cannot burn: only a roaring flame has a hit
+          // box, and it is narrower than the vent itself, so clipping the
+          // vent's edge is a near miss, not a hit.
+          const flame = this.ventDangerHeight(obstacle, this.time);
+          if (flame <= 0) continue;
+          box = { x: obstacle.x + 18, y: FIELD.groundY - flame, width: obstacle.width - 36, height: flame };
         } else if (obstacle.kind === 'beam') {
           box = { x: obstacle.x, y: obstacle.y, width: obstacle.width, height: obstacle.height };
         } else {

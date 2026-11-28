@@ -23,7 +23,10 @@ export const TURKEY = {
   jumpVelocity: -880,
   doubleJumpVelocity: -760,
   gravity: 2600,
-  slideSeconds: 0.6,
+  // Slide lasts 0.8 s: the window for sliding under a beam or the carving
+  // knife is generous, so a slide started a beat early still covers the
+  // whole danger zone.
+  slideSeconds: 0.8,
   dashSeconds: 0.4,
   dashMultiplier: 1.6,
   dashCooldown: 2.0,
@@ -39,6 +42,15 @@ export const FARMER = {
   gapFull: 320,
   gapPerFeatherLost: 75,
   lungeSeconds: 0.5,
+};
+
+/** The carving knife's swing: a gentler arc than the farmyard's hazards,
+ * so the blade's sweep stays readable and a slide covers the whole zone. */
+export const KNIFE = {
+  swing: 0.55, // radians each way from straight down
+  rate: 1.8, // radians per second
+  pivotY: 330,
+  length: 260,
 };
 
 /** Stages of the escape: farmyard, barn, kitchen, then the woods. */
@@ -116,7 +128,10 @@ export const OBSTACLES = {
   puddle: { width: 90, height: 16, beat: 'jump', slip: true, points: 5 },
   pumpkin: { width: 54, height: 50, beat: 'jump', rolls: true, points: 5 },
   beam: { width: 90, height: 26, top: 44, beat: 'slide', points: 10 },
-  ovenvent: { width: 80, height: 22, beat: 'time', flame: true, points: 10 },
+  ovenvent: { width: 80, height: 22, beat: 'time', flame: true, points: 10,
+    // A flame shorter than this is simmering embers: it looks hot but does
+    // not burn, so the vent has a real safe window every breath.
+    dangerMin: 32 },
   knife: { width: 30, height: 260, beat: 'slide', swing: true, points: 15 },
   pot: { width: 74, height: 62, beat: 'jump', points: 10 },
   rollingpin: { width: 66, height: 26, beat: 'jump', rolls: true, points: 10 },
@@ -132,6 +147,10 @@ export const SPAWN = {
   // rhythm, before the normal spacing takes over.
   earlyMinGap: 720,
   earlyMaxGap: 1060,
+  // The kitchen is gentler too: wider gaps between the knife, the vents
+  // and the pots, so a mistimed move has room to recover.
+  kitchenMinGap: 700,
+  kitchenMaxGap: 1050,
   cornChance: 0.55,
   wishboneEvery: 7, // every 7th corn row is a golden wishbone instead
   pieChance: 0.12,
