@@ -4,6 +4,7 @@
 
 import {
   CORN,
+  DECOY,
   ESCAPE_DISTANCE,
   FEATHERS,
   FIELD,
@@ -18,6 +19,7 @@ import { createRandom, pick, range } from './random.js';
 import { Turkey } from './turkey.js';
 import { Farmer } from './farmer.js';
 import { endHideout, hideTurkeyInHaystack, tickHideout } from './hiding.js';
+import { throwAcornDecoy, tickDecoy } from './decoy.js';
 
 export const EVENT_NONE = 0;
 export const EVENT_HIT = 1;
@@ -28,6 +30,7 @@ export const EVENT_STAGE = 16;
 export const EVENT_CAUGHT = 32;
 export const EVENT_ESCAPED = 64;
 export const EVENT_HIDE = 128;
+export const EVENT_DECOY = 256;
 
 export function stageFor(distance) {
   let stage = STAGES[0];
@@ -45,6 +48,10 @@ export class World {
 
   reset() {
     this.random = createRandom(this.seed);
+    // Acorns roll on their own stream — spawns, bobs and sparkles — so
+    // adding them never reshuffles the obstacle and corn layout the
+    // earlier versions tuned.
+    this.acornRandom = createRandom(this.seed * 31 + 7);
     this.turkey = new Turkey();
     this.farmer = new Farmer();
     this.distance = 0;
@@ -70,6 +77,13 @@ export class World {
     this.hiding = null;
     this.hideCooldown = 0;
     this.hidesUsed = 0;
+    // Acorn decoys: how many the turkey carries, how many it has thrown,
+    // the one lying on the ground right now, and the cooldown between throws.
+    this.decoysCarried = 0;
+    this.decoysUsed = 0;
+    this.decoyActive = null;
+    this.decoyCooldown = 0;
+    this.firstHayAcornPlaced = false;
   }
 
   get inKitchen() {
@@ -105,6 +119,26 @@ export class World {
     this.obstacles.push(obstacle);
     // Corn tempts the player over (or under) the danger.
     if (this.random() < SPAWN.cornChance) this.spawnCornRow(obstacle);
+    // Acorns tempt the player too: one lying on the ground in the
+    // farmyard or the barn, free for the running. The first haystack of
+    // a run always has one just past it, so the farmyard's hideout and
+    // its first decoy are both on screen together; the rest are a
+    // chance per obstacle. (The woods are never run in — the escape
+    // ends where they begin — so no acorn spawns there.)
+    if (this.stage.id === 'farmyard' || this.stage.id === 'barn') {
+      const firstHay = kind === 'hay' && this.stage.id === 'farmyard' && !this.firstHayAcornPlaced;
+      if (firstHay) this.firstHayAcornPlaced = true;
+      if (firstHay || this.acornRandom() < SPAWN.acornChance) {
+        this.pickups.push({
+          kind: 'acorn',
+          x: obstacle.x + obstacle.width + 70,
+          y: FIELD.groundY - 28,
+          size: CORN.size,
+          taken: false,
+          bob: this.acornRandom() * Math.PI * 2,
+        });
+      }
+    }
     return obstacle;
   }
 
@@ -131,19 +165,19 @@ export class World {
     }
   }
 
-  spawnParticles(x, y, count, color) {
+  spawnParticles(x, y, count, color, rng = this.random) {
     for (let i = 0; i < count; i += 1) {
       this.particles.push({
         x,
         y,
-        vx: range(this.random, -160, 60),
-        vy: range(this.random, -260, -40),
-        life: range(this.random, 0.4, 0.9),
+        vx: range(rng, -160, 60),
+        vy: range(rng, -260, -40),
+        life: range(rng, 0.4, 0.9),
         maxLife: 0.9,
-        size: range(this.random, 4, 10),
+        size: range(rng, 4, 10),
         color,
-        spin: range(this.random, -6, 6),
-        angle: this.random() * Math.PI * 2,
+        spin: range(rng, -6, 6),
+        angle: rng() * Math.PI * 2,
       });
     }
   }
@@ -228,6 +262,12 @@ export class World {
     this.time += dt;
     let events = EVENT_NONE;
     tickHideout(this, dt);
+    tickDecoy(this, dt);
+
+    // Acorn decoys throw themselves: when the farmer closes in and the
+    // turkey carries an acorn, it goes over the shoulder on its own —
+    // no new key, no decision in the middle of a jump.
+    if (throwAcornDecoy(this)) events |= EVENT_DECOY;
 
     // Hideouts: a slide beside a haystack ducks into the hay instead of
     // sliding; jump or dash ends a hideout instead of acting. (The
@@ -314,7 +354,9 @@ export class World {
       if (!pickup.taken && World.overlaps(turkeyBox, box)) {
         pickup.taken = true;
         this.cornStreak += 1;
-        this.spawnParticles(pickup.x, pickup.y, 6, '#ffd94a'); // sparkle burst
+        // The sparkle burst rolls on the acorn stream for acorns, so
+        // picking one up never reshuffles the obstacle layout behind it.
+        this.spawnParticles(pickup.x, pickup.y, 6, '#ffd94a', pickup.kind === 'acorn' ? this.acornRandom : this.random);
         if (pickup.kind === 'corn') {
           this.score += CORN.points;
           this.addFloater(pickup.x, pickup.y - 20, `+${CORN.points}`, '#ffd94a');
@@ -323,6 +365,17 @@ export class World {
           this.score += CORN.wishbonePoints;
           this.addFloater(pickup.x, pickup.y - 20, `WISHBONE +${CORN.wishbonePoints}`, '#ffd94a');
           events |= EVENT_WISHBONE;
+        } else if (pickup.kind === 'acorn') {
+          // An acorn is a decoy to carry, not points: one at a time,
+          // a spare is just worth corn points.
+          if (this.decoysCarried < DECOY.maxCarried) {
+            this.decoysCarried += 1;
+            this.addFloater(pickup.x, pickup.y - 20, 'ACORN! Auto-decoy ready', '#c98f2e');
+          } else {
+            this.score += CORN.points;
+            this.addFloater(pickup.x, pickup.y - 20, `ACORN +${CORN.points}`, '#c98f2e');
+          }
+          events |= EVENT_CORN;
         } else {
           this.score += CORN.piePoints;
           this.feathers = Math.min(FEATHERS, this.feathers + 1);

@@ -7,6 +7,7 @@
 import { ESCAPE_DISTANCE, FEATHERS, FIELD, FONT, KNIFE, PALETTE, STAGES } from './config.js';
 import { FARMER_STATE } from './farmer.js';
 import { haystackHideoutReady } from './hiding.js';
+import { decoyReady } from './decoy.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -1268,6 +1269,33 @@ function drawPickup(ctx, pickup, time) {
     ctx.fillStyle = '#fff3b0';
     ellipse(ctx, x - 12, y - 12, 4, 4);
     ellipse(ctx, x + 12, y - 12, 4, 4);
+  } else if (pickup.kind === 'acorn') {
+    // An acorn with its cap, pulsing sparkle: a decoy waiting to be
+    // picked up and thrown at the farmer.
+    const pulse = 0.7 + 0.3 * Math.sin(time * 6 + pickup.bob);
+    ctx.strokeStyle = '#fff3b0';
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = pulse;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 28);
+    ctx.lineTo(x, y - 14);
+    ctx.moveTo(x - 12, y - 22);
+    ctx.lineTo(x - 4, y - 15);
+    ctx.moveTo(x + 12, y - 22);
+    ctx.lineTo(x + 4, y - 15);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#8a5a2b';
+    ctx.beginPath();
+    ctx.arc(x, y - 6, 11, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c98f2e';
+    ellipse(ctx, x, y + 2, 10, 12);
+    ctx.fillStyle = '#e8b06a';
+    ellipse(ctx, x - 3, y, 3, 6);
+    ctx.fillStyle = 'rgba(60, 25, 5, 0.5)';
+    ellipse(ctx, x, y - 8, 2, 2);
   } else {
     // Pumpkin pie slice with cream and a cherry.
     const grad = ctx.createLinearGradient(x, y - 14, x, y + 15);
@@ -1466,32 +1494,37 @@ export function drawTitle(ctx, world, ui, time) {
   outlineText(ctx, 'THE GREAT THANKSGIVING ESCAPE', 640, 200 + bob, 30, '#fff8ec', 'center');
   text(ctx, 'Thanksgiving dinner is at 6. You are the main course. Run.', 640, 240 + bob, 22, PALETTE.text, 'center');
 
-  // The turkey, big and defiant, centre stage, with a ground shadow.
+  // The turkey, big and defiant, centre stage, with a ground shadow —
+  // small enough now that the whole bird shows above the info pill
+  // instead of hiding half its body behind it.
   ctx.fillStyle = 'rgba(30, 15, 5, 0.3)';
-  ellipse(ctx, 640, 468, 110, 14);
+  ellipse(ctx, 640, 482, 95, 12);
   const big = {
     x: 560, y: 430, width: 86, height: 62, onGround: true, runCycle: time * 2,
     slidingNow: false, dashingNow: false, invulnerable: 0, displayHeight: 62,
     squash: 0, stretch: 0,
   };
   ctx.save();
-  ctx.translate(640, 452);
-  ctx.scale(1.7, 1.7);
+  ctx.translate(640, 390);
+  ctx.scale(1.35, 1.35);
   ctx.translate(-603, -430);
   drawTurkey(ctx, big, time);
   ctx.restore();
-  text(ctx, '“Not today, farmer.”', 640, 496, 20, '#ffe9b8', 'center');
+  text(ctx, '“Not today, farmer.”', 640, 500, 20, '#ffe9b8', 'center');
 
+  // The info pill: wide enough that every line fits inside it at 17 px
+  // (measured in the browser: the longest line is 557 px; the pill is
+  // 720 px, so no line touches the edge).
   ctx.fillStyle = PALETTE.panel;
-  roundRect(ctx, 330, 506, 620, 94, 14);
+  roundRect(ctx, 280, 510, 720, 92, 14);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
   ctx.lineWidth = 1.5;
-  roundRect(ctx, 330, 506, 620, 94, 14);
+  roundRect(ctx, 280, 510, 720, 92, 14);
   ctx.stroke();
-  text(ctx, 'SPACE / CLICK — jump (twice for a double jump)      DOWN — slide, or hide in the hay', 640, 534, 18, PALETTE.text, 'center');
-  text(ctx, 'SHIFT — dash through gravy      Grab corn, wishbones and pie. Lose 4 feathers and you are dinner.', 640, 562, 18, PALETTE.text, 'center');
-  text(ctx, 'Farmyard → Barn → Kitchen → the Woods. 850 m to freedom.', 640, 590, 16, PALETTE.muted, 'center');
+  text(ctx, 'SPACE / CLICK — jump ×2      DOWN — slide / hide in the hay', 640, 536, 17, PALETTE.text, 'center');
+  text(ctx, 'SHIFT — dash through gravy      Corn, wishbones, pie — grab them', 640, 562, 17, PALETTE.text, 'center');
+  text(ctx, 'Farmyard → Barn → Kitchen → the Woods. 850 m to freedom.', 640, 588, 15, PALETTE.muted, 'center');
 
   // Pulsing glow behind the start button.
   const pulse = 0.5 + 0.5 * Math.sin(time * 3);
@@ -1499,8 +1532,16 @@ export function drawTitle(ctx, world, ui, time) {
   glow.addColorStop(0, `rgba(255, 179, 71, ${0.35 * pulse})`);
   glow.addColorStop(1, 'rgba(255, 179, 71, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(400, 560, 480, 152);
-  drawButton(ctx, ui, 'start', 490, 612, 300, 56, 'START THE ESCAPE', 'or press SPACE');
+  ctx.fillRect(400, 580, 480, 150);
+  drawButton(ctx, ui, 'start', 490, 614, 300, 54, 'START THE ESCAPE', 'or press SPACE');
+}
+
+/** How the escape reads, by how many feathers the turkey kept. */
+function escapeRating(world) {
+  if (world.feathers >= 4) return 'Clean escape! Not a feather lost.';
+  if (world.feathers >= 3) return 'A smooth getaway — barely ruffled.';
+  if (world.feathers === 2) return 'A narrow escape — the farmer was close.';
+  return 'Close call! One feather to spare.';
 }
 
 /** The end screen: caught by the farmer, or pardoned in the woods. */
@@ -1547,8 +1588,9 @@ export function drawEnd(ctx, world, ui, time = 0) {
   text(ctx, `FINAL SCORE  ${Math.floor(world.score)}`, 640, 360, 30, PALETTE.gold, 'center', '900');
   text(ctx, `Distance  ${Math.floor(world.distance)} m  •  Best  ${Math.floor(world.best)}`, 640, 398, 20, PALETTE.text, 'center');
   text(ctx, escaped
-    ? `Escape bonus +500  •  ${Math.floor(world.time)} s  •  ${world.hidesUsed} hideout${world.hidesUsed === 1 ? '' : 's'}  •  ${world.feathers}/4 feathers`
+    ? `Escape bonus +500  •  ${Math.floor(world.time)} s  •  ${world.hidesUsed} hideout${world.hidesUsed === 1 ? '' : 's'}  •  ${world.decoysUsed} decoy${world.decoysUsed === 1 ? '' : 's'}  •  ${world.feathers}/4 feathers`
     : 'Tip: jump the puddles, slide the beams and the knife, dash the gravy — or hide in the hay.', 640, 432, 17, PALETTE.muted, 'center');
+  if (escaped) text(ctx, escapeRating(world), 640, 472, 18, PALETTE.gold, 'center');
   drawButton(ctx, ui, 'restart', 490, 500, 300, 64, 'RUN AGAIN', 'or press R');
 }
 
@@ -1596,6 +1638,29 @@ export function drawWorld(ctx, world, time) {
     groundShadow(ctx, world.turkey.x + 43, FIELD.groundY, 62, Math.max(0, airH));
   }
   drawFarmer(ctx, world.farmer, world, time);
+  if (world.decoyActive) {
+    // The thrown acorn, lying on the ground where the farmer is
+    // sniffing it: ripples, a sparkle and a DECOY tag, so the throw
+    // reads even in a still frame.
+    const dx = world.decoyActive.x;
+    const dy = FIELD.groundY - 8;
+    const ripple = (time * 1.5) % 1;
+    ctx.strokeStyle = `rgba(201, 143, 46, ${0.7 * (1 - ripple)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(dx, dy + 6, 12 + ripple * 26, 4 + ripple * 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#8a5a2b';
+    ctx.beginPath();
+    ctx.arc(dx, dy - 8, 10, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c98f2e';
+    ellipse(ctx, dx, dy, 9, 11);
+    ctx.fillStyle = '#e8b06a';
+    ellipse(ctx, dx - 3, dy - 2, 3, 5);
+    outlineText(ctx, 'DECOY', dx, dy - 32, 16, '#ffd94a', 'center');
+  }
   if (!world.turkey.dead && !world.hiding) drawTurkey(ctx, world.turkey, time, world.farmer.distanceToTurkey < 200);
   if (world.hiding) {
     // The turkey, tucked into the hay: tail feathers peeking out of the
@@ -1612,6 +1677,18 @@ export function drawWorld(ctx, world, time) {
   } else if (!world.over && haystackHideoutReady(world)) {
     // A haystack to hide in, right beside the turkey.
     outlineText(ctx, 'HIDE IN THE HAY — DOWN', world.turkey.x + 43, world.turkey.y - 34, 18, '#8be28b', 'center');
+  } else if (!world.over && decoyReady(world)) {
+    // A carried acorn, ready to throw itself when the farmer closes in.
+    const ax = world.turkey.x + 43;
+    const ay = world.turkey.y - 34;
+    ctx.fillStyle = '#8a5a2b';
+    ctx.beginPath();
+    ctx.arc(ax - 62, ay - 4, 7, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c98f2e';
+    ellipse(ctx, ax - 62, ay + 2, 6, 8);
+    outlineText(ctx, 'ACORN READY', ax + 8, ay, 16, '#e8b06a', 'center');
   }
   for (const particle of world.particles) {
     ctx.save();

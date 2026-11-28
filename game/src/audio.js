@@ -126,6 +126,14 @@ export class SoundBank {
     this.blip({ from: 300, to: 180, seconds: 0.15, type: 'sine', gain: 0.03, delay: 0.05 });
   }
 
+  /** An acorn decoy goes over the shoulder: a toss, then a thud as the
+   * farmer stops to sniff it. */
+  decoy() {
+    this.blip({ from: 500, to: 900, seconds: 0.12, type: 'triangle', gain: 0.06 });
+    this.noise({ seconds: 0.12, gain: 0.08, low: 500, delay: 0.14 });
+    this.blip({ from: 220, to: 140, seconds: 0.14, type: 'sine', gain: 0.08, delay: 0.14 });
+  }
+
   fanfare() {
     [523, 659, 784, 1047].forEach((f, i) =>
       this.blip({ from: f, seconds: 0.22, type: 'triangle', gain: 0.09, delay: i * 0.13 }),

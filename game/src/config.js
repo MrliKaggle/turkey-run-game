@@ -45,6 +45,19 @@ export const HIDE = {
   searchSeconds: 1.5,
 };
 
+/** Acorn decoys: pick up an acorn in the farmyard or the barn and the
+ * turkey carries one; when the farmer closes within triggerRange it is
+ * tossed over the shoulder on its own — the farmer chases the acorn and
+ * searches for distractSeconds while the turkey runs on. One carried at
+ * a time, cooldown seconds between throws. */
+export const DECOY = {
+  triggerRange: 330,
+  distractSeconds: 2,
+  cooldown: 5,
+  maxCarried: 1,
+  fallBack: 120,
+};
+
 /** The farmer's gap behind the turkey, in pixels, by feathers lost. He
  * starts well off the left edge (gap 320 puts him out of sight), so the
  * opening reads as a head start, not a chase already lost. */
@@ -164,6 +177,7 @@ export const SPAWN = {
   cornChance: 0.55,
   wishboneEvery: 7, // every 7th corn row is a golden wishbone instead
   pieChance: 0.12,
+  acornChance: 0.18, // an acorn lying on the ground, free for the running
 };
 
 export const PALETTE = {

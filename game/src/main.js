@@ -5,7 +5,7 @@
 import { BEST_KEY, FIELD, STEP } from './config.js';
 import { SoundBank } from './audio.js';
 import { Input } from './input.js';
-import { World, EVENT_CAUGHT, EVENT_CORN, EVENT_ESCAPED, EVENT_HIDE, EVENT_HIT, EVENT_PIE, EVENT_STAGE, EVENT_WISHBONE } from './world.js';
+import { World, EVENT_CAUGHT, EVENT_CORN, EVENT_DECOY, EVENT_ESCAPED, EVENT_HIDE, EVENT_HIT, EVENT_PIE, EVENT_STAGE, EVENT_WISHBONE } from './world.js';
 import { endHideout, hideTurkeyInHaystack } from './hiding.js';
 import {
   SCREEN_OVER,
@@ -136,6 +136,7 @@ function handleEvents(events) {
   if (events & EVENT_WISHBONE) sound.wishbone();
   if (events & EVENT_PIE) sound.pickup();
   if (events & EVENT_HIDE) sound.hide();
+  if (events & EVENT_DECOY) sound.decoy();
   if (events & EVENT_HIT) {
     sound.thud();
     if (world.farmer.distanceToTurkey < 200) sound.alarm();
