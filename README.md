@@ -10,7 +10,8 @@ Thanksgiving dinner is at 6. You are the main course. Run.
 side-scrolling runner in which a turkey flees the farmyard, through the barn
 and into the kitchen, dodging hay bales, fences, gravy puddles, rolling
 pumpkins, oven vents and the swinging carving knife while the farmer chases
-from behind. Collect corn, golden wishbones and pumpkin pie, keep your four
+from behind — and ducking into haystacks to hide when he closes in.
+Collect corn, golden wishbones and pumpkin pie, keep your four
 feathers, and run 850 m to the woods to be pardoned.
 
 ## Run it
@@ -27,7 +28,9 @@ canvas) is its own file or code.
 ## Play
 
 - **SPACE / click** — jump (twice for a double jump)
-- **DOWN** — slide under beams and the carving knife
+- **DOWN** — slide under beams and the carving knife, or duck into a
+  haystack to hide: the farmer loses your trail and searches where he
+  last saw you (hideouts last 2.5 s, 6 s cooldown; jump or dash ends one)
 - **SHIFT** — dash through gravy
 - **P** — pause, **M** — sound, **R** — run again
 
@@ -48,7 +51,7 @@ code in a desktop browser. They are reproducible: serve the game and open
   `screenshots/` to `/output` and writes `dossier.json`)
 - `game/` — the playable game as static files (`index.html`, `style.css`,
   `src/` one file per job: config, random, audio, input, turkey, farmer,
-  world, render, shots, main)
+  hiding, world, render, shots, main)
 - `screenshots/` — 4 real gameplay screenshots (the first is the cover)
 - `vendor/makefun-game.ts` — the kit's dossier library, unchanged
 - `serve.ts` — a tiny static server for local play

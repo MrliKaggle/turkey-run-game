@@ -6,6 +6,7 @@
 
 import { OBSTACLES, STEP } from './config.js';
 import { EVENT_CAUGHT, EVENT_ESCAPED } from './world.js';
+import { haystackHideoutReady } from './hiding.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 const SAMPLE = 1 / 30;
@@ -149,7 +150,20 @@ export function stageShot(name, world) {
     return { screen: SCREEN_TITLE };
   }
   if (name === 'farm') {
-    playForward(world, 14);
+    // Play until the turkey can duck into a haystack, hide for a beat and
+    // hold the frame: the farm shot shows the hideout, not just the run.
+    playUntil(world, (w) => haystackHideoutReady(w) !== null, 30);
+    if (haystackHideoutReady(world)) {
+      world.step(STEP, 'slide');
+      // Hold still while hidden: null steps keep the turkey in the hay
+      // (the autopilot would jump and end the hideout early).
+      for (let i = 0; i < 60 && world.hiding; i += 1) {
+        const events = world.step(STEP, null);
+        if (events & EVENT_CAUGHT || events & EVENT_ESCAPED) break;
+      }
+    } else {
+      playForward(world, 14);
+    }
     return { screen: SCREEN_PLAY };
   }
   if (name === 'kitchen') {

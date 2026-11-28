@@ -17,6 +17,7 @@ import {
 import { createRandom, pick, range } from './random.js';
 import { Turkey } from './turkey.js';
 import { Farmer } from './farmer.js';
+import { endHideout, hideTurkeyInHaystack, tickHideout } from './hiding.js';
 
 export const EVENT_NONE = 0;
 export const EVENT_HIT = 1;
@@ -26,6 +27,7 @@ export const EVENT_PIE = 8;
 export const EVENT_STAGE = 16;
 export const EVENT_CAUGHT = 32;
 export const EVENT_ESCAPED = 64;
+export const EVENT_HIDE = 128;
 
 export function stageFor(distance) {
   let stage = STAGES[0];
@@ -63,6 +65,11 @@ export class World {
     this.escaped = false;
     this.time = 0;
     this.best = 0;
+    // Haystack hideouts: the turkey ducks into the hay (hiding), the
+    // cooldown before the next one, and how many hideouts this run used.
+    this.hiding = null;
+    this.hideCooldown = 0;
+    this.hidesUsed = 0;
   }
 
   get inKitchen() {
@@ -220,6 +227,23 @@ export class World {
     if (this.over) return EVENT_NONE;
     this.time += dt;
     let events = EVENT_NONE;
+    tickHideout(this, dt);
+
+    // Hideouts: a slide beside a haystack ducks into the hay instead of
+    // sliding; jump or dash ends a hideout instead of acting. (The
+    // browser's frame loop does the same check first, so a key press is
+    // never spent twice.)
+    if (this.hiding) {
+      if (action === 'jump' || action === 'dash') {
+        endHideout(this);
+        action = null;
+      } else if (action === 'slide') {
+        action = null;
+      }
+    } else if (action === 'slide' && hideTurkeyInHaystack(this)) {
+      events |= EVENT_HIDE;
+      action = null;
+    }
 
     // Player actions.
     if (action === 'jump') this.turkey.jump();
@@ -262,8 +286,10 @@ export class World {
       this.nextSpawnAt = range(this.random, lo, hi);
     }
 
-    // Move and cull obstacles; rolling ones close in a little faster.
+    // Move and cull obstacles; rolling ones close in a little faster. A
+    // shelter haystack rides with the hidden turkey instead of scrolling.
     for (const obstacle of this.obstacles) {
+      if (obstacle.shelter) continue;
       obstacle.x -= speed * dt;
       if (OBSTACLES[obstacle.kind].rolls) obstacle.x -= speed * dt * 0.15;
       if (!obstacle.passed && obstacle.x + obstacle.width < this.turkey.x) {
@@ -280,9 +306,10 @@ export class World {
     }
     this.pickups = this.pickups.filter((p) => !p.taken && p.x > -60);
 
-    // Collisions with pickups.
+    // Collisions with pickups — none while hidden in the hay.
     const turkeyBox = this.turkey.hitBox();
-    for (const pickup of this.pickups) {
+    if (!this.hiding) {
+      for (const pickup of this.pickups) {
       const box = { x: pickup.x - 14, y: pickup.y - 14, width: 28, height: 28 };
       if (!pickup.taken && World.overlaps(turkeyBox, box)) {
         pickup.taken = true;
@@ -308,11 +335,12 @@ export class World {
         }
       }
     }
+    }
 
-    // Collisions with obstacles.
-    if (this.turkey.invulnerable <= 0) {
+    // Collisions with obstacles — none while hidden in the hay.
+    if (this.turkey.invulnerable <= 0 && !this.hiding) {
       for (const obstacle of this.obstacles) {
-        if (obstacle.hit) continue;
+        if (obstacle.hit || obstacle.spent) continue;
         let box;
         if (obstacle.kind === 'knife') {
           box = this.knifeBox(obstacle, this.time);

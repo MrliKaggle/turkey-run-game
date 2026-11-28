@@ -6,6 +6,7 @@
 
 import { ESCAPE_DISTANCE, FEATHERS, FIELD, FONT, KNIFE, PALETTE, STAGES } from './config.js';
 import { FARMER_STATE } from './farmer.js';
+import { haystackHideoutReady } from './hiding.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -869,7 +870,9 @@ export function drawFarmer(ctx, farmer, world, time) {
 
 /** One obstacle, drawn for its kind. */
 export function drawObstacle(ctx, obstacle, world, time) {
-  const { x, y, width, height } = obstacle;
+  let { x, y, width, height } = obstacle;
+  // A shelter haystack rustles while the turkey hides in it.
+  if (obstacle.shelter) x += Math.sin(time * 25) * 2;
   switch (obstacle.kind) {
     case 'hay': {
       const grad = ctx.createLinearGradient(x, y, x, y + height);
@@ -1486,7 +1489,7 @@ export function drawTitle(ctx, world, ui, time) {
   ctx.lineWidth = 1.5;
   roundRect(ctx, 330, 506, 620, 94, 14);
   ctx.stroke();
-  text(ctx, 'SPACE / CLICK — jump (twice for a double jump)      DOWN — slide under beams and the knife', 640, 534, 18, PALETTE.text, 'center');
+  text(ctx, 'SPACE / CLICK — jump (twice for a double jump)      DOWN — slide, or hide in the hay', 640, 534, 18, PALETTE.text, 'center');
   text(ctx, 'SHIFT — dash through gravy      Grab corn, wishbones and pie. Lose 4 feathers and you are dinner.', 640, 562, 18, PALETTE.text, 'center');
   text(ctx, 'Farmyard → Barn → Kitchen → the Woods. 850 m to freedom.', 640, 590, 16, PALETTE.muted, 'center');
 
@@ -1543,7 +1546,9 @@ export function drawEnd(ctx, world, ui, time = 0) {
   }
   text(ctx, `FINAL SCORE  ${Math.floor(world.score)}`, 640, 360, 30, PALETTE.gold, 'center', '900');
   text(ctx, `Distance  ${Math.floor(world.distance)} m  •  Best  ${Math.floor(world.best)}`, 640, 398, 20, PALETTE.text, 'center');
-  text(ctx, escaped ? 'Escape bonus +500' : 'Tip: jump the puddles, slide the beams and the knife, dash the gravy.', 640, 432, 17, PALETTE.muted, 'center');
+  text(ctx, escaped
+    ? `Escape bonus +500  •  ${Math.floor(world.time)} s  •  ${world.hidesUsed} hideout${world.hidesUsed === 1 ? '' : 's'}  •  ${world.feathers}/4 feathers`
+    : 'Tip: jump the puddles, slide the beams and the knife, dash the gravy — or hide in the hay.', 640, 432, 17, PALETTE.muted, 'center');
   drawButton(ctx, ui, 'restart', 490, 500, 300, 64, 'RUN AGAIN', 'or press R');
 }
 
@@ -1591,7 +1596,23 @@ export function drawWorld(ctx, world, time) {
     groundShadow(ctx, world.turkey.x + 43, FIELD.groundY, 62, Math.max(0, airH));
   }
   drawFarmer(ctx, world.farmer, world, time);
-  if (!world.turkey.dead) drawTurkey(ctx, world.turkey, time, world.farmer.distanceToTurkey < 200);
+  if (!world.turkey.dead && !world.hiding) drawTurkey(ctx, world.turkey, time, world.farmer.distanceToTurkey < 200);
+  if (world.hiding) {
+    // The turkey, tucked into the hay: tail feathers peeking out of the
+    // bale and a HIDDEN badge, so the hideout reads at a glance.
+    const hx = world.turkey.x + 43;
+    const hy = FIELD.groundY - 56;
+    ctx.fillStyle = PALETTE.tail[0];
+    ellipse(ctx, hx - 16, hy + 4, 7, 16);
+    ctx.fillStyle = PALETTE.tail[1];
+    ellipse(ctx, hx, hy - 2, 7, 18);
+    ctx.fillStyle = PALETTE.tail[2];
+    ellipse(ctx, hx + 16, hy + 4, 7, 16);
+    outlineText(ctx, 'HIDDEN!', hx, hy - 28, 22, '#8be28b', 'center');
+  } else if (!world.over && haystackHideoutReady(world)) {
+    // A haystack to hide in, right beside the turkey.
+    outlineText(ctx, 'HIDE IN THE HAY — DOWN', world.turkey.x + 43, world.turkey.y - 34, 18, '#8be28b', 'center');
+  }
   for (const particle of world.particles) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);

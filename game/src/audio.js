@@ -120,6 +120,12 @@ export class SoundBank {
     this.blip({ from: 900, to: 1800, seconds: 0.25, type: 'sine', gain: 0.03 });
   }
 
+  /** Ducking into the hay: a soft rustle as the stalks close over. */
+  hide() {
+    this.noise({ seconds: 0.25, gain: 0.06, low: 700 });
+    this.blip({ from: 300, to: 180, seconds: 0.15, type: 'sine', gain: 0.03, delay: 0.05 });
+  }
+
   fanfare() {
     [523, 659, 784, 1047].forEach((f, i) =>
       this.blip({ from: f, seconds: 0.22, type: 'triangle', gain: 0.09, delay: i * 0.13 }),

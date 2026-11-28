@@ -35,6 +35,16 @@ export const TURKEY = {
 
 export const FEATHERS = 4; // lives, shown as feathers in the HUD
 
+/** Haystack hideouts: duck into a haystack and the farmer loses the
+ * trail. A hideout lasts 2.5 s at most, then a 6 s cooldown before the
+ * turkey can hide again; each hide pushes the farmer back 80 px. */
+export const HIDE = {
+  seconds: 2.5,
+  cooldown: 6,
+  fallBack: 80,
+  searchSeconds: 1.5,
+};
+
 /** The farmer's gap behind the turkey, in pixels, by feathers lost. He
  * starts well off the left edge (gap 320 puts him out of sight), so the
  * opening reads as a head start, not a chase already lost. */

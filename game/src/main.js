@@ -5,7 +5,8 @@
 import { BEST_KEY, FIELD, STEP } from './config.js';
 import { SoundBank } from './audio.js';
 import { Input } from './input.js';
-import { World, EVENT_CAUGHT, EVENT_CORN, EVENT_ESCAPED, EVENT_HIT, EVENT_PIE, EVENT_STAGE, EVENT_WISHBONE } from './world.js';
+import { World, EVENT_CAUGHT, EVENT_CORN, EVENT_ESCAPED, EVENT_HIDE, EVENT_HIT, EVENT_PIE, EVENT_STAGE, EVENT_WISHBONE } from './world.js';
+import { endHideout, hideTurkeyInHaystack } from './hiding.js';
 import {
   SCREEN_OVER,
   SCREEN_PLAY,
@@ -134,6 +135,7 @@ function handleEvents(events) {
   if (events & EVENT_CORN) sound.pickup();
   if (events & EVENT_WISHBONE) sound.wishbone();
   if (events & EVENT_PIE) sound.pickup();
+  if (events & EVENT_HIDE) sound.hide();
   if (events & EVENT_HIT) {
     sound.thud();
     if (world.farmer.distanceToTurkey < 200) sound.alarm();
@@ -172,6 +174,18 @@ function frame(now) {
       accumulator -= STEP;
       const actions = input.drain();
       let action = actions.length > 0 ? actions[actions.length - 1] : null;
+      // A slide beside a haystack is a hideout, not a slide; jump or dash
+      // ends one instead of acting. (world.step does the same check, so
+      // the staged shots and the autopilot hide the same way.)
+      if (action === 'slide' && hideTurkeyInHaystack(world)) {
+        sound.hide();
+        action = null;
+      } else if (action === 'slide' && world.hiding) {
+        action = null;
+      } else if ((action === 'jump' || action === 'dash') && world.hiding) {
+        endHideout(world);
+        action = null;
+      }
       // Apply movement here (and sound it) so one press is one move.
       if (action === 'jump') {
         if (world.turkey.jump()) sound.jump();
